@@ -153,3 +153,5 @@ tasks.register('dogServerCoreJar', Jar) {
     manifest { attributes 'Implementation-Title': 'DogServerCore', 'Implementation-Version': project.version.toString() }
 }
 tasks.named('assemble') { dependsOn tasks.named('dogServerCoreJar') }
+
+apply from: 'gradle/residence-dependency.gradle'

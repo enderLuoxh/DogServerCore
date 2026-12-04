@@ -23,6 +23,7 @@ tasks.register('stockHomeFormRegression', JavaExec) {
 tasks.named('test') { enabled = false }
 check.dependsOn tasks.named('stockHomeFormRegression')
 tasks.register('verifyRuntimeInputs') {
+    dependsOn rootProject.tasks.named('prepareResidenceDependency')
     doLast {
         locked.each { name,meta ->
             def file = rootProject.file(name)

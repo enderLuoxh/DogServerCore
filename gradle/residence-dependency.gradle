@@ -1,0 +1,52 @@
+// Residence is a compile-only input, not a bundled plugin or a server update.
+tasks.register('prepareResidenceDependency') {
+    group = 'build setup'
+    description = 'Fetches the pinned Residence JAR from Zrips when missing.'
+    doLast {
+        def lock = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/dependencies/runtime-dependencies.json'))
+        def entries = lock.findAll { name, meta -> name.startsWith('deps/plugins/') && name.endsWith(']Residence.jar') }
+        if (entries.size() != 1) throw new GradleException('Expected one Residence dependency in the runtime lock')
+        def entry = entries.entrySet().first()
+        def jar = rootProject.file(entry.key)
+        def sha256 = { byte[] bytes ->
+            java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+        }
+        if (jar.isFile()) {
+            if (sha256(jar.bytes) != entry.value.sha256) {
+                throw new GradleException("Residence checksum mismatch: ${entry.key}; existing file was not changed")
+            }
+            return
+        }
+        if (gradle.startParameter.offline) {
+            throw new GradleException('Residence is missing; run prepareResidenceDependency without --offline to fetch the pinned JAR.')
+        }
+
+        def url = java.net.URI.create('https://zrips.net/Residence/files/Residence6.0.4.2.jar').toURL()
+        def connection = (java.net.HttpURLConnection) url.openConnection()
+        connection.instanceFollowRedirects = false
+        connection.connectTimeout = 15000
+        connection.readTimeout = 30000
+        byte[] bytes
+        try {
+            if (connection.responseCode != 200) {
+                throw new GradleException("Residence download failed: HTTP ${connection.responseCode} from Zrips")
+            }
+            connection.inputStream.withCloseable { stream -> bytes = stream.readNBytes(8 * 1024 * 1024 + 1) }
+        } finally {
+            connection.disconnect()
+        }
+        if (bytes.length > 8 * 1024 * 1024 || sha256(bytes) != entry.value.sha256) {
+            throw new GradleException('The Residence download does not match the pinned SHA-256; nothing was installed.')
+        }
+        def target = jar.toPath()
+        java.nio.file.Files.createDirectories(target.parent)
+        def temp = java.nio.file.Files.createTempFile(target.parent, 'residence-', '.tmp')
+        try {
+            java.nio.file.Files.write(temp, bytes)
+            java.nio.file.Files.move(temp, target)
+        } finally {
+            java.nio.file.Files.deleteIfExists(temp)
+        }
+        logger.lifecycle('Prepared verified Residence 6.0.4.2 from Zrips.')
+    }
+}

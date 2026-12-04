@@ -16,3 +16,5 @@
 3. 在仓库根目录运行 `.\gradlew.bat assemble`，生成 `build-gradle/libs/DogServerCore-2.0.0.jar`。
 
 旧版本的对照脚本、测试服日志、历史迁移记录和成品 JAR 不放在当前仓库树里。
+
+Residence 6.0.4.2 仅用于编译。缺少该 JAR 时，在线构建会从 Zrips 官网下载并按依赖锁校验 SHA-256；也可先单独运行 `gradlew prepareResidenceDependency`。已有文件校验失败时不会覆盖。其他依赖仍按清单准备。
