@@ -1,0 +1,128 @@
+name: Core hosted build probe
+on:
+  push:
+    branches: [ci/core-hosted-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out SHA-256 repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.extraHeader=Authorization: Basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Set up JDK 25
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Map Windows-only paths to the runner JDK
+        run: |
+          set -euo pipefail
+          mkdir -p modules/market-domain
+          sed -i '/^org.gradle.java.home=/d; s/ -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=9 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=9//' gradle.properties
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          for p in [Path('build.gradle'), *Path('modules').glob('*/build.gradle')]:
+              text = p.read_text()
+              for binary in ('java', 'javac'):
+                  text = text.replace('D:/Java/25/bin/' + binary + '.exe', os.environ['JAVA_HOME'] + '/bin/' + binary)
+              p.write_text(text)
+          PY
+      - name: Compile and test independent Core modules
+        run: bash ./gradlew --no-daemon --console=plain --continue :daily-domain:build :stock-domain:build :market-domain:build :backup-file-policy:build :pure-support:build :landing-domain:build :menu-domain:build :statistics-domain:build
+      - name: Fetch and verify official Residence dependency
+        if: ${{ !cancelled() }}
+        run: bash ./gradlew --no-daemon --console=plain prepareResidenceDependency
+      - name: Check authorized Matrix draft download with normal Actions token
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --show-error --location --max-time 30 --proto '=https' --proto-redir '=https' -H 'Accept: application/octet-stream' -H "Authorization: Bearer $GH_TOKEN" -o "$RUNNER_TEMP/matrix.jar" -w '%{http_code}' "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/assets/830875578") || status=transport_error
+          echo "Matrix asset HTTP: $status"
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          lock = json.loads(Path('gradle/dependencies/runtime-dependencies.json').read_text())
+          key, = [k for k in lock if 'Matrix_7.27.1.jar' in k]
+          p = Path(os.environ['RUNNER_TEMP']) / 'matrix.jar'
+          if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != lock[key]['sha256']:
+              print('Matrix asset not readable or hash did not match with the read-only job token.')
+          else:
+              out = Path(key)
+              out.parent.mkdir(parents=True, exist_ok=True)
+              p.replace(out)
+              print('Matrix 7.27.1 downloaded and SHA-256 verified.')
+          PY
+      - name: Retrieve public locked platform libraries
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, hashlib, json, urllib.error, urllib.parse, urllib.request
+          from pathlib import Path
+          root = 'runtime/libraries/'
+          lock = json.loads(Path('gradle/dependencies/runtime-dependencies.json').read_text())
+          candidates = [(k, v['sha256']) for k, v in lock.items() if k.startswith(root)]
+          central = 'https://repo.maven.apache.org/maven2/'
+          papermc = 'https://repo.papermc.io/repository/maven-public/'
+          def fetch(item):
+              path, sha = item
+              target = Path(path)
+              rel = urllib.parse.quote(path.removeprefix(root), safe='/')
+              repos = [central] if not rel.startswith(('io/papermc/', 'net/md-5/')) else [papermc]
+              for repo in repos:
+                  try:
+                      with urllib.request.urlopen(repo + rel, timeout=8) as response:
+                          data = response.read(32 * 1024 * 1024 + 1)
+                      if hashlib.sha256(data).hexdigest() == sha:
+                          target.parent.mkdir(parents=True, exist_ok=True)
+                          target.write_bytes(data)
+                          return True
+                  except (OSError, urllib.error.URLError):
+                      pass
+              return False
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              ok = sum(pool.map(fetch, candidates))
+          print(f'Verified public runtime libraries: {ok}/{len(candidates)}')
+          PY
+          z=net/lingala/zip4j/zip4j/2.11.4/zip4j-2.11.4
+          mkdir -p "deps/maven/$(dirname "$z")"
+          for ext in jar pom; do
+            curl --fail --silent --show-error --max-time 30 "https://repo.maven.apache.org/maven2/$z.$ext" -o "deps/maven/$z.$ext"
+          done
+      - name: Audit missing or different locked inputs
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          pins = json.loads(Path('gradle/dependencies/runtime-dependencies.json').read_text())
+          missing, mismatch = [], []
+          for name, meta in pins.items():
+              p = Path(name)
+              if not p.is_file():
+                  missing.append(name)
+              elif hashlib.sha256(p.read_bytes()).hexdigest() != meta['sha256']:
+                  mismatch.append(name)
+          print(f'{len(pins)-len(missing)-len(mismatch)}/{len(pins)} locked inputs match.')
+          for name in missing:
+              print('MISSING: ' + name)
+          for name in mismatch:
+              print('MISMATCH: ' + name)
+          PY
+      - name: Attempt complete Core assembly with dependency checks enabled
+        if: ${{ !cancelled() }}
+        run: bash ./gradlew --no-daemon --console=plain assemble verifyStage1Boundary
