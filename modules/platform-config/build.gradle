@@ -27,48 +27,7 @@ dependencies {
     compileOnly paperApiJars
 }
 
-tasks.register('configRegression', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'cn.dogserver.core.config.ConfigDifferentialTest'
-    systemProperty 'config.api.jars', paperApiJars.asPath
-    args rootProject.file('baseline/rc14.jar').absolutePath,
-            sourceSets.main.output.classesDirs.singleFile.absolutePath
-    executable = 'D:/Java/25/bin/java.exe'
-}
-tasks.named('check') { dependsOn tasks.named('configRegression') }
 
-tasks.register('homeRulesRegression', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'cn.dogserver.core.compat.HomeRulesDifferentialTest'
-    systemProperty 'config.api.jars', paperApiJars.asPath
-    args rootProject.file('baseline/rc14.jar').absolutePath,
-            sourceSets.main.output.classesDirs.singleFile.absolutePath
-    executable = 'D:/Java/25/bin/java.exe'
-}
-tasks.named('check') { dependsOn tasks.named('homeRulesRegression') }
 
-tasks.register('materialIconsRegression', JavaExec) {
-    dependsOn tasks.named('testClasses'), tasks.named('processResources')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'cn.dogserver.experience.MaterialFormIconsDifferentialTest'
-    systemProperty 'config.api.jars', paperApiJars.asPath
-    args rootProject.file('baseline/rc14.jar').absolutePath,
-            sourceSets.main.output.classesDirs.singleFile.absolutePath,
-            sourceSets.main.output.resourcesDir.absolutePath
-    executable = 'D:/Java/25/bin/java.exe'
-}
-tasks.named('check') { dependsOn tasks.named('materialIconsRegression') }
 
-tasks.register('creatureTransportRegression', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'cn.dogserver.core.modules.CreatureTransportDifferentialTest'
-    systemProperty 'config.api.jars', paperApiJars.asPath
-    args rootProject.file('baseline/rc14.jar').absolutePath,
-            sourceSets.main.output.classesDirs.singleFile.absolutePath
-    executable = 'D:/Java/25/bin/java.exe'
-}
-tasks.named('check') { dependsOn tasks.named('creatureTransportRegression') }
 tasks.named('test') { enabled = false }

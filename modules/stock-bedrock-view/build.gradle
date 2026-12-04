@@ -1,4 +1,4 @@
-def apis = new groovy.json.JsonSlurper().parse(rootProject.file('migration/stage2/B51C/platform-api-lock.json'))
+def apis = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/dependencies/platform-api-lock.json'))
 dependencies {
     implementation project(':stock-domain')
     compileOnly rootProject.ext.vettedPlatformDependencies

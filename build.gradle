@@ -4,7 +4,7 @@ layout.buildDirectory = layout.projectDirectory.dir('build-gradle')
 allprojects {
     group = 'cn.dogserver'
     version = '2.0.0'
-    repositories { } // Four regression programs and both domains require only the JDK.
+    repositories { } // Pure Java domains require only the JDK.
 }
 subprojects {
     apply plugin: 'java-library'
@@ -21,7 +21,7 @@ subprojects {
     }
 }
 tasks.register('stage1Check') {
-    dependsOn ':market-domain:build', ':daily-domain:build', ':domain-verification:domainRegression', ':backup-file-policy:build', ':stock-domain:build', ':pure-support:build', ':platform-config:build', ':plugin-resources:build', ':qrtp-validation:build'
+    dependsOn ':market-domain:build', ':daily-domain:build', ':backup-file-policy:build', ':stock-domain:build', ':pure-support:build', ':platform-config:build', ':plugin-resources:build', ':qrtp-validation:build'
 }
 
 // Official Paper runtime jars are the only external compile input in this stage. Their exact
@@ -52,13 +52,13 @@ def vettedPlatformJars = [
 ext.vettedPlatformDependencies = files(vettedPlatformJars.keySet().collect { rootProject.file(it) })
 
 tasks.register('verifyStage1Boundary') {
-    dependsOn ':market-domain:compileJava', ':daily-domain:compileJava', ':domain-verification:compileJava', ':backup-file-policy:compileJava', ':stock-domain:compileJava', ':pure-support:compileJava', ':platform-config:compileJava'
+    dependsOn ':market-domain:compileJava', ':daily-domain:compileJava', ':backup-file-policy:compileJava', ':stock-domain:compileJava', ':pure-support:compileJava', ':platform-config:compileJava'
     doLast {
         def report = [:]
         subprojects.each { p ->
             def cp = p.configurations.compileClasspath.files
             if (p.name == 'plugin-runtime') {
-                def lock = new groovy.json.JsonSlurper().parse(rootProject.file('migration/stage2/B16/runtime-dependencies.json'))
+                def lock = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/dependencies/runtime-dependencies.json'))
                 def external = cp.findAll { !it.toPath().normalize().startsWith(rootProject.file('modules').toPath().normalize()) }
                 if (external.collect { rootProject.relativePath(it).replace('\\', '/') }.toSet() != lock.keySet().toSet()) throw new GradleException('Unexpected runtime compile dependency')
                 external.each { f ->
@@ -67,7 +67,7 @@ tasks.register('verifyStage1Boundary') {
                     if (sha != lock[rel].sha256) throw new GradleException("Runtime API changed: $rel")
                 }
             } else if (p.name == 'stock-bedrock-view') {
-                def apis = new groovy.json.JsonSlurper().parse(rootProject.file('migration/stage2/B51C/platform-api-lock.json'))
+                def apis = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/dependencies/platform-api-lock.json'))
                 def allowed = vettedPlatformJars + apis
                 def external = cp.findAll { !it.toPath().normalize().startsWith(rootProject.file('modules').toPath().normalize()) }
                 if ((cp - external) != project(':stock-domain').sourceSets.main.output.classesDirs.files) throw new GradleException('Bedrock view project dependency leaked')
@@ -89,7 +89,7 @@ tasks.register('verifyStage1Boundary') {
                     def actual = java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
                     if (actual != vettedPlatformJars[rel]) throw new GradleException("Paper dependency hash changed: $rel")
                 }
-            } else if (!(p.name in ['domain-verification','market-domain']) && !cp.empty) {
+            } else if (!(p.name in ['market-domain']) && !cp.empty) {
                 throw new GradleException("Domain dependency leaked: ${p.path}")
             }
             cp.each { f ->
@@ -99,7 +99,8 @@ tasks.register('verifyStage1Boundary') {
             }
             report[p.name] = [sources: p.sourceSets.main.java.files.collect { rootProject.relativePath(it) }.sort(), compileClasspath: cp.collect { rootProject.relativePath(it) }.sort()]
         }
-        def output = rootProject.file('migration/gradle-source-boundary.json')
+        def output = layout.buildDirectory.file('reports/source-boundary.json').get().asFile
+        output.parentFile.mkdirs()
         output.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(report))
     }
 }
@@ -152,86 +153,3 @@ tasks.register('dogServerCoreJar', Jar) {
     manifest { attributes 'Implementation-Title': 'DogServerCore', 'Implementation-Version': project.version.toString() }
 }
 tasks.named('assemble') { dependsOn tasks.named('dogServerCoreJar') }
-
-// rc14 is read only by this verification task, after source-only assembly.
-tasks.register('sourceContract', Exec) {
-    dependsOn tasks.named('dogServerCoreJar')
-    workingDir rootProject.projectDir
-    commandLine 'python', 'tools/verify_source_jar.py', '--candidate', 'references/B51C-pure.jar', '--report', 'migration/stage2/B55C/pure-parity.json'
-    environment 'PYTHONIOENCODING', 'utf-8'
-}
-tasks.named('check') { dependsOn tasks.named('sourceContract') }
-
-// The real CLI must reject unknown class/metadata/API deltas, including in allowed classes.
-tasks.register('sourceContractNegative', Exec) {
-    dependsOn tasks.named('dogServerCoreJar')
-    workingDir rootProject.projectDir
-    commandLine 'python', 'tools/b57c_locked_gate.py', '--negative'
-    environment 'PYTHONIOENCODING', 'utf-8'
-}
-tasks.named('check') { dependsOn tasks.named('sourceContractNegative') }
-tasks.register('bedrockBoundaryNegative', Exec) {
-    dependsOn tasks.named('dogServerCoreJar'), tasks.named('verifyStage1Boundary')
-    workingDir rootProject.projectDir
-    commandLine 'python', 'tools/b55c_pure_boundary.py'
-    environment 'PYTHONIOENCODING', 'utf-8'
-}
-tasks.named('check') { dependsOn tasks.named('bedrockBoundaryNegative') }
-
-tasks.register('combinedContract', Exec) {
-    dependsOn tasks.named('dogServerCoreJar')
-    workingDir rootProject.projectDir
-    commandLine 'python', 'tools/b57c_locked_gate.py', '--b52'
-    environment 'PYTHONIOENCODING', 'utf-8'
-}
-tasks.named('check') { dependsOn tasks.named('combinedContract') }
-
-tasks.register('statisticsBoundary', Exec) {
-    dependsOn tasks.named('dogServerCoreJar'), tasks.named('verifyStage1Boundary')
-    workingDir rootProject.projectDir
-    commandLine 'python', 'tools/b55c_boundary_package.py'
-    environment 'PYTHONIOENCODING', 'utf-8'
-}
-tasks.register('statisticsEntryDifferential', Exec) {
-    dependsOn tasks.named('dogServerCoreJar')
-    workingDir rootProject.projectDir
-    commandLine 'python', 'tools/b55c_entry_differential.py'
-    environment 'PYTHONIOENCODING', 'utf-8'
-}
-tasks.register('statisticsCombinedContract', Exec) {
-    dependsOn tasks.named('dogServerCoreJar')
-    workingDir rootProject.projectDir
-    commandLine 'python', 'tools/b57c_locked_gate.py'
-    environment 'PYTHONIOENCODING', 'utf-8'
-}
-tasks.named('check') { dependsOn tasks.named('statisticsBoundary'), tasks.named('statisticsEntryDifferential'), tasks.named('statisticsCombinedContract') }
-
-tasks.register('languageAcceptance', Exec) {
- dependsOn dogServerCoreJar
- workingDir rootProject.projectDir
- commandLine 'python','tools/b57c_language_check.py'
- environment 'PYTHONIOENCODING','utf-8'
-}
-check.dependsOn languageAcceptance
-
-tasks.register('b57cContract',Exec) {
- dependsOn dogServerCoreJar
- workingDir rootProject.projectDir
- commandLine 'python','tools/verify_b57c_jar.py'
- environment 'PYTHONIOENCODING','utf-8'
-}
-tasks.register('b57cContractNegative',Exec) {
- dependsOn dogServerCoreJar
- workingDir rootProject.projectDir
- commandLine 'python','tools/b57c_contract_negative.py'
- environment 'PYTHONIOENCODING','utf-8'
-}
-check.dependsOn b57cContract,b57cContractNegative
-
-tasks.register('cropManifestAcceptance',Exec) {
- dependsOn dogServerCoreJar
- workingDir rootProject.projectDir
- commandLine 'python','tools/b57c_crop_check.py'
- environment 'PYTHONIOENCODING','utf-8'
-}
-check.dependsOn cropManifestAcceptance

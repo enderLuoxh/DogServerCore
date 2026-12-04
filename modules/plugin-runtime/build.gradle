@@ -1,5 +1,5 @@
 // Source-only Bukkit/runtime composition. No baseline Core or ASM assembly input.
-def locked = new groovy.json.JsonSlurper().parse(rootProject.file('migration/stage2/B16/runtime-dependencies.json'))
+def locked = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/dependencies/runtime-dependencies.json'))
 dependencies {
     implementation project(':menu-domain')
     implementation project(':qrtp-validation')

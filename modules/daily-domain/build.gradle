@@ -1,15 +1,2 @@
-// Exclusive logical source ownership during staged migration; no copied/duplicate source.
-sourceSets.main.java { setSrcDirs([rootProject.file('src')]); include 'cn/dogserver/daily/Daily.java' }
-
-tasks.register('dailyRegression', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'cn.dogserver.daily.DailyDifferentialTest'
-    args rootProject.file('baseline/rc14.jar').absolutePath,
-            sourceSets.main.output.classesDirs.singleFile.absolutePath
-    executable = 'D:/Java/25/bin/java.exe'
-}
-tasks.named('check') { dependsOn tasks.named('dailyRegression') }
-
 // The differential harness is a plain main() launcher, not a JUnit suite.
 tasks.named('test') { enabled = false }

@@ -1,1 +1,0 @@
-package net.momirealms.craftengine.core.registry;public interface Holder{Object value();}

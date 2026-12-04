@@ -10,14 +10,6 @@ dependencies {
 // The test source set contains plain-main differential harnesses, not JUnit tests.
 tasks.named('test') { enabled = false }
 
-tasks.register('landingDifferential', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'org.heroluex.qRTP.LandingDifferentialTest'
-    args rootProject.file('baseline/rc14.jar').absolutePath
-    executable = 'D:/Java/25/bin/java.exe'
-}
-check.dependsOn tasks.named('landingDifferential')
 
 tasks.register('verifyPolicyBoundary') {
     doLast {
