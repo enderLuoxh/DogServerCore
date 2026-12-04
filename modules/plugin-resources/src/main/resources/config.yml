@@ -1,5 +1,14 @@
 config-version: 4
 locale: zh_CN
+# Optional world-server chunk lifetime index (disabled until explicitly enabled and restarted).
+chunk-maintenance:
+  enabled: false
+  # false: dogcore chunks scan only writes the advisory preview report.
+  # true: the same command runs one maintenance window: seal entry, move players home, save and
+  # unload all three world-server dimensions, re-confirm candidates, delete only those chunks from
+  # the unloaded region files, then reload the dimensions from their folders. Requires the three
+  # dimensions to be loaded; unload failure skips deletion. Entry reopens after successful recovery.
+  auto-delete: false
 logging:
   quiet-startup-console: true
 async:
