@@ -13,7 +13,7 @@
 
 1. 准备 JDK 25。当前构建配置使用 `D:/Java/25`；若安装位置不同，需要调整相关 Gradle 配置。
 2. 按照 `gradle/dependencies/` 的清单准备 Paper 和插件 API 依赖，放在对应的 `runtime/`、`deps/` 路径。另需在 `deps/maven/` 提供 Zip4j 2.11.4 的本地 Maven 依赖。仓库不包含这些本地依赖，也不需要复制世界、玩家数据或插件运行配置。
-3. 在仓库根目录运行 `.\gradlew.bat assemble`，生成 `build-gradle/libs/DogServerCore-2.0.0.jar`。
+3. 在仓库根目录运行 `.\gradlew.bat assemble`，生成 `build-gradle/libs/DogServerCore-2.0.1-rc1.jar`。
 
 旧版本的对照脚本、测试服日志、历史迁移记录和成品 JAR 不放在当前仓库树里。
 
