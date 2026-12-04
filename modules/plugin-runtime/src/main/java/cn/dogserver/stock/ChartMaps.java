@@ -41,7 +41,6 @@ import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.event.server.PluginEnableEvent;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.MapMeta;
 import org.bukkit.map.MapCanvas;
@@ -290,7 +289,7 @@ public final class ChartMaps implements Listener, AutoCloseable {
    public void useOnCuttingBoard(PlayerInteractEvent event) {
       CuttingBoardBridge bridge = this.cuttingBoard;
       if (bridge == null || event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null
-         || !this.chartInHand(event.getPlayer(), event.getHand(), event.getItem())) return;
+         || !this.chartInHand(event.getPlayer(), event.getItem())) return;
       try {
          Object state = bridge.blockState().invoke(null, event.getClickedBlock());
          if (state != null && bridge.board(bridge.value().invoke(bridge.owner().invoke(state)))) {
@@ -302,8 +301,13 @@ public final class ChartMaps implements Listener, AutoCloseable {
       }
    }
 
-   private boolean chartInHand(Player player, EquipmentSlot hand, ItemStack item) {
-      return this.chart(item) || hand != null && this.chart(player.getInventory().getItem(hand));
+   private boolean chartInHand(Player player, ItemStack item) {
+      // PapersDelight reads the main hand even when an off-hand interaction reaches the board.
+      return isCuttingBoardChartInput(item, player.getInventory().getItemInMainHand(), this.key);
+   }
+
+   static boolean isCuttingBoardChartInput(ItemStack clicked, ItemStack mainHand, NamespacedKey key) {
+      return isChart(clicked, key) || isChart(mainHand, key);
    }
 
    @EventHandler
@@ -332,19 +336,14 @@ public final class ChartMaps implements Listener, AutoCloseable {
          CuttingBoardBridge bridge = new CuttingBoardBridge(new Listener() {},
             api.getMethod("getCustomBlockState", Block.class), state.getMethod("owner"),
             holder.getMethod("value"), definition.getMethod("id"), key.getMethod("namespace"), key.getMethod("value"));
-         Method action = eventType.getMethod("action"), hand = eventType.getMethod("hand");
+         Method action = eventType.getMethod("action");
          Method item = eventType.getMethod("item"), block = eventType.getMethod("customBlock");
          Bukkit.getPluginManager().registerEvent(eventType, bridge.listener(), EventPriority.LOWEST, (listener, event) -> {
             if (this.closed || !(event instanceof PlayerEvent player) || !(event instanceof Cancellable cancellable)
                || cancellable.isCancelled()) return;
             try {
                if (!"RIGHT_CLICK".equals(String.valueOf(action.invoke(event)))) return;
-               EquipmentSlot slot = switch (String.valueOf(hand.invoke(event))) {
-                  case "MAIN_HAND" -> EquipmentSlot.HAND;
-                  case "OFF_HAND" -> EquipmentSlot.OFF_HAND;
-                  default -> null;
-               };
-               if (this.chartInHand(player.getPlayer(), slot, (ItemStack)item.invoke(event)) && bridge.board(block.invoke(event))) {
+               if (this.chartInHand(player.getPlayer(), (ItemStack)item.invoke(event)) && bridge.board(block.invoke(event))) {
                   cancellable.setCancelled(true);
                }
             } catch (ReflectiveOperationException error) {
