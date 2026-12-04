@@ -4,6 +4,7 @@ import cn.dogserver.core.DogServerCore;
 import cn.dogserver.core.EditableMessages;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -17,21 +18,30 @@ import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.server.PluginDisableEvent;
+import org.bukkit.event.server.PluginEnableEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.MapMeta;
 import org.bukkit.map.MapCanvas;
@@ -39,6 +49,7 @@ import org.bukkit.map.MapPalette;
 import org.bukkit.map.MapRenderer;
 import org.bukkit.map.MapView;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
 
 public final class ChartMaps implements Listener, AutoCloseable {
    private final DogServerCore core;
@@ -54,16 +65,23 @@ public final class ChartMaps implements Listener, AutoCloseable {
    private final Map<String, byte[]> images = new HashMap<>();
    private final Map<Integer, Byte> palette = new HashMap<>();
    private boolean closed;
+   private CuttingBoardBridge cuttingBoard;
 
    public ChartMaps(DogServerCore var1, Supplier<Market.State> var2, long var3) {
       this.core = var1;
       this.state = var2;
       this.interval = var3;
       this.key = new NamespacedKey(var1, "stock_chart_tool");
+      this.installCuttingBoardGuard();
    }
 
    private boolean chart(ItemStack var1) {
-      return var1 != null && var1.getType() == Material.FILLED_MAP && var1.getItemMeta().getPersistentDataContainer().has(this.key, PersistentDataType.BYTE);
+      return isChart(var1, this.key);
+   }
+
+   static boolean isChart(ItemStack item, NamespacedKey key) {
+      return item != null && item.getType() == Material.FILLED_MAP && item.hasItemMeta()
+         && item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
    }
 
    private MapView map() {
@@ -266,6 +284,96 @@ public final class ChartMaps implements Listener, AutoCloseable {
       }
    }
 
+   // PapersDelight can consume a held item either from Bukkit's block event or directly
+   // from CraftEngine's custom block behavior. Guard both before either path can move it.
+   @EventHandler(priority = EventPriority.LOWEST)
+   public void useOnCuttingBoard(PlayerInteractEvent event) {
+      CuttingBoardBridge bridge = this.cuttingBoard;
+      if (bridge == null || event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null
+         || !this.chartInHand(event.getPlayer(), event.getHand(), event.getItem())) return;
+      try {
+         Object state = bridge.blockState().invoke(null, event.getClickedBlock());
+         if (state != null && bridge.board(bridge.value().invoke(bridge.owner().invoke(state)))) {
+            event.setUseInteractedBlock(Event.Result.DENY);
+            event.setUseItemInHand(Event.Result.DENY);
+         }
+      } catch (ReflectiveOperationException error) {
+         throw new IllegalStateException("Cannot identify the PapersDelight cutting board", error);
+      }
+   }
+
+   private boolean chartInHand(Player player, EquipmentSlot hand, ItemStack item) {
+      return this.chart(item) || hand != null && this.chart(player.getInventory().getItem(hand));
+   }
+
+   @EventHandler
+   public void craftEngineEnabled(PluginEnableEvent event) {
+      if ("CraftEngine".equals(event.getPlugin().getName())) this.installCuttingBoardGuard();
+   }
+
+   @EventHandler
+   public void craftEngineDisabled(PluginDisableEvent event) {
+      if ("CraftEngine".equals(event.getPlugin().getName())) this.removeCuttingBoardGuard();
+   }
+
+   private void installCuttingBoardGuard() {
+      if (this.closed || this.cuttingBoard != null) return;
+      Plugin engine = Bukkit.getPluginManager().getPlugin("CraftEngine");
+      if (engine == null || !engine.isEnabled()) return;
+      try {
+         ClassLoader loader = engine.getClass().getClassLoader();
+         String base = "net.momirealms.craftengine.";
+         Class<? extends Event> eventType = Class.forName(base + "bukkit.api.event.CustomBlockInteractEvent", false, loader).asSubclass(Event.class);
+         Class<?> api = Class.forName(base + "bukkit.api.CraftEngineBlocks", false, loader);
+         Class<?> state = Class.forName(base + "core.block.ImmutableBlockState", false, loader);
+         Class<?> holder = Class.forName(base + "core.registry.Holder", false, loader);
+         Class<?> definition = Class.forName(base + "core.block.BlockDefinition", false, loader);
+         Class<?> key = Class.forName(base + "core.util.Key", false, loader);
+         CuttingBoardBridge bridge = new CuttingBoardBridge(new Listener() {},
+            api.getMethod("getCustomBlockState", Block.class), state.getMethod("owner"),
+            holder.getMethod("value"), definition.getMethod("id"), key.getMethod("namespace"), key.getMethod("value"));
+         Method action = eventType.getMethod("action"), hand = eventType.getMethod("hand");
+         Method item = eventType.getMethod("item"), block = eventType.getMethod("customBlock");
+         Bukkit.getPluginManager().registerEvent(eventType, bridge.listener(), EventPriority.LOWEST, (listener, event) -> {
+            if (this.closed || !(event instanceof PlayerEvent player) || !(event instanceof Cancellable cancellable)
+               || cancellable.isCancelled()) return;
+            try {
+               if (!"RIGHT_CLICK".equals(String.valueOf(action.invoke(event)))) return;
+               EquipmentSlot slot = switch (String.valueOf(hand.invoke(event))) {
+                  case "MAIN_HAND" -> EquipmentSlot.HAND;
+                  case "OFF_HAND" -> EquipmentSlot.OFF_HAND;
+                  default -> null;
+               };
+               if (this.chartInHand(player.getPlayer(), slot, (ItemStack)item.invoke(event)) && bridge.board(block.invoke(event))) {
+                  cancellable.setCancelled(true);
+               }
+            } catch (ReflectiveOperationException error) {
+               throw new org.bukkit.event.EventException(error);
+            }
+         }, this.core, true);
+         this.cuttingBoard = bridge;
+      } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
+         this.core.getLogger().log(java.util.logging.Level.WARNING, "股市行情图的砧板保护未挂接", error);
+      }
+   }
+
+   private void removeCuttingBoardGuard() {
+      if (this.cuttingBoard != null) {
+         HandlerList.unregisterAll(this.cuttingBoard.listener());
+         this.cuttingBoard = null;
+      }
+   }
+
+   private record CuttingBoardBridge(Listener listener, Method blockState, Method owner, Method value,
+      Method id, Method namespace, Method path) {
+      boolean board(Object definition) throws ReflectiveOperationException {
+         if (definition == null) return false;
+         Object key = this.id.invoke(definition);
+         return key != null && "farmersdelight".equals(this.namespace.invoke(key))
+            && "cutting_board".equals(this.path.invoke(key));
+      }
+   }
+
    @EventHandler(ignoreCancelled = true)
    public void drop(PlayerDropItemEvent var1) {
       if (this.chart(var1.getItemDrop().getItemStack())) {
@@ -302,6 +410,7 @@ public final class ChartMaps implements Listener, AutoCloseable {
    @Override
    public void close() {
       this.closed = true;
+      this.removeCuttingBoardGuard();
 
       for (Player var2 : Bukkit.getOnlinePlayers()) {
          this.clear(var2);
