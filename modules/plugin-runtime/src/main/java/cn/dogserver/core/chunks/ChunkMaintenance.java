@@ -4,6 +4,7 @@ import cn.dogserver.core.DogServerCore;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -14,8 +15,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.block.Block;
-import org.bukkit.block.BlockState;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
@@ -23,14 +22,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.*;
-import org.bukkit.event.entity.EntityChangeBlockEvent;
-import org.bukkit.event.entity.EntityExplodeEvent;
-import org.bukkit.event.hanging.HangingBreakEvent;
-import org.bukkit.event.hanging.HangingPlaceEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.event.world.ChunkLoadEvent;
-import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.scheduler.BukkitTask;
@@ -49,6 +42,12 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
     private final Object bufferLock = new Object();
     private Map<ChunkIndex.Key, ChunkIndex.Change> pending = new HashMap<>();
     private Map<String, UUID> worlds = Map.of();
+    private final Map<ChunkIndex.Key, Boolean> protectedRecently = new LinkedHashMap<>(256, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<ChunkIndex.Key, Boolean> eldest) {
+            return size() > BUFFER_LIMIT;
+        }
+    }; // bounded hot-chunk deduplication; SQLite remains the durable authority
+    private final ChunkEdits edits;
     private final TrackingFence fence;
     private final Map<String, UUID> startupWorlds = new HashMap<>();
     private volatile boolean ready;
@@ -63,6 +62,9 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
         this.plugin = plugin;
         directory = plugin.getDataFolder().toPath().resolve("data/chunk-maintenance");
         fence = new TrackingFence(directory);
+        edits = new ChunkEdits(where -> collecting && key(where) != null, this::protect,
+                task -> plugin.getServer().getScheduler().runTask(plugin, task),
+                () -> fail("Container observation lost; retaining tracking gap", null));
         io = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "DogCore-chunk-index");
             t.setDaemon(true);
@@ -72,6 +74,9 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
     }
 
     public void start() {
+        // Establish the durable startup fence and listeners before returning. Deferring either
+        // until a worker/next tick would miss edits to already indexed chunks during startup.
+        // This one-time fence I/O is deliberately separate from the event hot path.
         try {
             if (!plugin.getConfig().getBoolean(SETTINGS + "enabled", false)) {
                 fence.recordDisabledRun();
@@ -84,10 +89,10 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
         }
         collecting = true;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        plugin.getServer().getPluginManager().registerEvents(edits, plugin);
         sample();
         bootstrap = plugin.getServer().getScheduler().runTaskLater(plugin, this::openIndex, 20L);
     }
-
     private void openIndex() {
         bootstrap = null;
         var ids = new HashMap<String, UUID>();
@@ -191,11 +196,10 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
         catch (Exception | LinkageError e) { fail("SQLite 批量写入失败", e); }
     }
 
-    private void protect(Block block) {
-        if (collecting && block != null) add(key(block.getWorld(), block.getX() >> 4, block.getZ() >> 4), 0, 0, 0, true);
-    }
     private void protect(Location where) {
-        if (collecting) add(key(where), 0, 0, 0, true);
+        if (!collecting) return;
+        var k = key(where);
+        if (k != null && protectedRecently.put(k, true) == null) add(k, 0, 0, 0, true);
     }
 
     private void transition(Player player, Location where, long nano, long millis, boolean heartbeat) {
@@ -266,92 +270,9 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
         if (collecting) transition(e.getPlayer(), null, System.nanoTime(), System.currentTimeMillis(), false);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void place(BlockPlaceEvent e) { protect(e.getBlockPlaced()); }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void multiPlace(BlockMultiPlaceEvent e) {
-        if (collecting) for (BlockState s : e.getReplacedBlockStates()) protect(s.getBlock());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void destroy(BlockBreakEvent e) { protect(e.getBlock()); }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void interact(PlayerInteractEvent e) {
-        // Intentionally conservative: denied interactions also preserve the affected chunk.
-        if (e.getAction() != Action.PHYSICAL) protect(e.getClickedBlock());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void emptyBucket(PlayerBucketEmptyEvent e) { protect(e.getBlock()); protect(e.getBlockClicked()); }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void fillBucket(PlayerBucketFillEvent e) { protect(e.getBlock()); protect(e.getBlockClicked()); }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void entityExplode(EntityExplodeEvent e) {
-        if (collecting) for (Block block : e.blockList()) protect(block);
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void blockExplode(BlockExplodeEvent e) {
-        protect(e.getBlock());
-        if (collecting) for (Block block : e.blockList()) protect(block);
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void extend(BlockPistonExtendEvent e) {
-        if (!collecting) return;
-        protect(e.getBlock());
-        protect(e.getBlock().getRelative(e.getDirection()));
-        for (Block block : e.getBlocks()) { protect(block); protect(block.getRelative(e.getDirection())); }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void retract(BlockPistonRetractEvent e) {
-        if (!collecting) return;
-        protect(e.getBlock());
-        protect(e.getBlock().getRelative(e.getDirection()));
-        for (Block block : e.getBlocks()) {
-            protect(block);
-            protect(block.getRelative(e.getDirection()));
-            protect(block.getRelative(e.getDirection().getOppositeFace()));
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void hang(HangingPlaceEvent e) { protect(e.getEntity().getLocation()); }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void unhang(HangingBreakEvent e) { protect(e.getEntity().getLocation()); }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void entityChangedBlock(EntityChangeBlockEvent e) { protect(e.getBlock()); }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void fluidMoved(BlockFromToEvent e) {
-        if (!collecting) return;
-        Block from = e.getBlock(), to = e.getToBlock();
-        if ((from.getX() >> 4) != (to.getX() >> 4) || (from.getZ() >> 4) != (to.getZ() >> 4)) {
-            protect(from);
-            protect(to);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void fertilized(BlockFertilizeEvent e) {
-        if (collecting) for (BlockState s : e.getBlocks()) protect(s.getBlock());
-    }
-
     @EventHandler(priority = EventPriority.MONITOR)
     public void respawn(PlayerRespawnEvent e) {
         if (collecting) transition(e.getPlayer(), e.getRespawnLocation(), System.nanoTime(), System.currentTimeMillis(), false);
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void grow(StructureGrowEvent e) {
-        if (collecting) for (BlockState s : e.getBlocks()) protect(s.getBlock());
     }
 
     public boolean command(CommandSender sender, String[] args) {
@@ -397,10 +318,11 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
 
     @Override public void close() {
         if (closed) return;
-        if (collecting) sample();
+        if (collecting) { edits.flush(); sample(); }
         closed = true;
         collecting = false;
         HandlerList.unregisterAll(this);
+        HandlerList.unregisterAll(edits);
         if (bootstrap != null) bootstrap.cancel();
         if (pulse != null) pulse.cancel();
         visits.clear();

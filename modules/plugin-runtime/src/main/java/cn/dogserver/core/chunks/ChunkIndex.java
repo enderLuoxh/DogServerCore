@@ -75,7 +75,7 @@ final class ChunkIndex implements AutoCloseable {
         try (var add = db.prepareStatement("INSERT OR IGNORE INTO chunks VALUES(?,?,?,?,?,?,?)");
              var update = db.prepareStatement("UPDATE chunks SET visited=MAX(visited,?),"
                      + " stay_ms=MIN(600000,stay_ms+?), protected=MAX(protected,?)"
-                     + " WHERE dimension=? AND x=? AND z=? AND protected=0 AND stay_ms<600000")) {
+                     + " WHERE dimension=? AND x=? AND z=? AND protected=0 AND (stay_ms<600000 OR ?=1)")) {
             for (var item : changes.entrySet()) {
                 Key k = item.getKey();
                 Change c = item.getValue();
@@ -92,6 +92,7 @@ final class ChunkIndex implements AutoCloseable {
                     update.setLong(2, c.stayMs());
                     update.setInt(3, c.protect() ? 1 : 0);
                     bindKey(update, 4, k);
+                    update.setInt(7, c.protect() ? 1 : 0);
                     update.addBatch();
                 }
             }

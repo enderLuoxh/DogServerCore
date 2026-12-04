@@ -44,6 +44,7 @@ public final class ChunkIndexTest {
         try (var ignored = new ChunkIndex(directory, "different-world-ids")) {
             throw new AssertionError("changed worlds were accepted");
         } catch (java.sql.SQLException expected) {}
+        permanentProtectionRegression(now, old);
         fenceRegression();
         startupProtectionRegression(now, old);
         snapshotRestoreRegression(now, old);
@@ -51,6 +52,29 @@ public final class ChunkIndexTest {
         System.out.println("Chunk index regression OK");
     }
 
+    private static void permanentProtectionRegression(long now, long old) throws Exception {
+        var directory = Files.createTempDirectory("dogcore-chunk-permanent-test");
+        var dimensions = List.of(WORLD, "survival_world_nether", "survival_world_the_end");
+        try (var db = new ChunkIndex(directory, "three-world-ids")) {
+            for (String dimension : dimensions) {
+                var key = new ChunkIndex.Key(dimension, 0, 0);
+                db.flush(Map.of(key, new ChunkIndex.Change(old, old, ChunkIndex.STAY_LIMIT_MS, false)));
+                db.flush(Map.of(key, new ChunkIndex.Change(0, 0, 0, true)));
+                db.flush(Map.of(key, new ChunkIndex.Change(0, now, 1, false)));
+            }
+            try (var conn = java.sql.DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("chunks.sqlite"));
+                 var statement = conn.createStatement();
+                 var rows = statement.executeQuery("SELECT COUNT(*) FROM chunks WHERE protected=1 AND stay_ms=600000")) {
+                check(rows.next() && rows.getInt(1) == 3, "permanent protection also persists above stay limit in all dimensions");
+            }
+            db.finish(true);
+        }
+        try (var db = new ChunkIndex(directory, "three-world-ids")) {
+            check(db.scan(now + ChunkIndex.QUIET_AGE_MS + 1, dimensions).listed() == 0,
+                    "protection survives restart and a further seven days");
+            db.finish(true);
+        }
+    }
     private static void fenceRegression() throws Exception {
         var directory = Files.createTempDirectory("dogcore-chunk-fence-test");
         new TrackingFence(directory).recordDisabledRun();

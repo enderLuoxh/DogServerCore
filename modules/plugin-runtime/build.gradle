@@ -92,3 +92,11 @@ tasks.register('chunkIndexRegression', JavaExec) {
     executable = 'D:/Java/25/bin/java.exe'
 }
 check.dependsOn tasks.named('chunkIndexRegression')
+
+tasks.register('chunkEditsRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.core.chunks.ChunkEditsTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('chunkEditsRegression')
