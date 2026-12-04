@@ -49,6 +49,9 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
     private final Object bufferLock = new Object();
     private Map<ChunkIndex.Key, ChunkIndex.Change> pending = new HashMap<>();
     private Map<String, UUID> worlds = Map.of();
+    private final TrackingFence fence;
+    private final Map<String, UUID> startupWorlds = new HashMap<>();
+    private volatile boolean ready;
     private volatile boolean collecting;
     private volatile boolean broken;
     private volatile boolean closed;
@@ -59,6 +62,7 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
     public ChunkMaintenance(DogServerCore plugin) {
         this.plugin = plugin;
         directory = plugin.getDataFolder().toPath().resolve("data/chunk-maintenance");
+        fence = new TrackingFence(directory);
         io = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "DogCore-chunk-index");
             t.setDaemon(true);
@@ -68,18 +72,19 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
     }
 
     public void start() {
-        if (!plugin.getConfig().getBoolean(SETTINGS + "enabled", false)) {
-            io.execute(() -> {
-                try {
-                    if (Files.exists(directory.resolve("chunks.sqlite"))) {
-                        Files.writeString(directory.resolve("gap.flag"), "Started with tracking disabled.\n");
-                        Files.deleteIfExists(directory.resolve("preview.tsv"));
-                    }
-                } catch (Exception e) { fail("未能记录停用状态", e); }
-            });
+        try {
+            if (!plugin.getConfig().getBoolean(SETTINGS + "enabled", false)) {
+                fence.recordDisabledRun();
+                return;
+            }
+            fence.begin();
+        } catch (Exception e) {
+            fail("Cannot establish continuous chunk tracking", e);
             return;
         }
+        collecting = true;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        sample();
         bootstrap = plugin.getServer().getScheduler().runTaskLater(plugin, this::openIndex, 20L);
     }
 
@@ -94,17 +99,24 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
             fail("三个目标维度未全部加载；没有开始记录", null);
             return;
         }
+        if (broken) return;
+        for (var seen : startupWorlds.entrySet()) {
+            if (!seen.getValue().equals(ids.get(seen.getKey()))) {
+                fail("World identity changed during tracker startup", null);
+                return;
+            }
+        }
         worlds = Map.copyOf(ids);
+        startupWorlds.clear();
         String identity = String.join(",", DIMENSIONS.stream().map(id -> id + "=" + ids.get(id)).toList());
         io.execute(() -> {
             try {
-                if (Files.exists(directory.resolve("gap.flag"))) throw new IllegalStateException("索引曾在未记录的情况下运行");
                 db = new ChunkIndex(directory, identity);
                 if (db.hasGap()) {
                     fail("上一次记录未完整结束；没有生成候选", null);
                     return;
                 }
-                if (!closed && !broken) collecting = true;
+                if (!closed && !broken) ready = true;
             } catch (Exception | LinkageError e) {
                 fail("SQLite 索引打开失败", e);
             }
@@ -135,8 +147,19 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
 
     private ChunkIndex.Key key(World world, int x, int z) {
         String dimension = allowedDimension(world);
-        return dimension != null && world.getUID().equals(worlds.get(dimension))
-                ? new ChunkIndex.Key(dimension, x, z) : null;
+        if (dimension == null) return null;
+        UUID uid = world.getUID();
+        if (worlds.isEmpty()) {
+            UUID previous = startupWorlds.putIfAbsent(dimension, uid);
+            if (previous != null && !previous.equals(uid)) {
+                fail("Conflicting world IDs during tracker startup", null);
+                return null;
+            }
+        } else if (!uid.equals(worlds.get(dimension))) {
+            fail("Unexpected world ID while tracking chunks", null);
+            return null;
+        }
+        return new ChunkIndex.Key(dimension, x, z);
     }
 
     private ChunkIndex.Key key(Location location) {
@@ -202,7 +225,8 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void generated(ChunkLoadEvent e) {
-        if (!collecting || !e.isNewChunk()) return;
+        // Buffer protection and visits immediately, but do not enroll new chunks before ID binding.
+        if (!collecting || worlds.isEmpty() || !e.isNewChunk()) return;
         var c = e.getChunk();
         add(key(c.getWorld(), c.getX(), c.getZ()), System.currentTimeMillis(), 0, 0, false);
     }
@@ -306,6 +330,26 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
     public void entityChangedBlock(EntityChangeBlockEvent e) { protect(e.getBlock()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void fluidMoved(BlockFromToEvent e) {
+        if (!collecting) return;
+        Block from = e.getBlock(), to = e.getToBlock();
+        if ((from.getX() >> 4) != (to.getX() >> 4) || (from.getZ() >> 4) != (to.getZ() >> 4)) {
+            protect(from);
+            protect(to);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void fertilized(BlockFertilizeEvent e) {
+        if (collecting) for (BlockState s : e.getBlocks()) protect(s.getBlock());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void respawn(PlayerRespawnEvent e) {
+        if (collecting) transition(e.getPlayer(), e.getRespawnLocation(), System.nanoTime(), System.currentTimeMillis(), false);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void grow(StructureGrowEvent e) {
         if (collecting) for (BlockState s : e.getBlocks()) protect(s.getBlock());
     }
@@ -323,7 +367,7 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
             sender.sendMessage("用法：dogcore chunks scan");
             return true;
         }
-        if (!collecting || !plugin.getConfig().getBoolean(SETTINGS + "enabled", false)) {
+        if (!ready || !collecting || !plugin.getConfig().getBoolean(SETTINGS + "enabled", false)) {
             sender.sendMessage("区块索引未开启、尚未就绪或有断档；没有扫描。");
             return true;
         }
@@ -363,11 +407,15 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
         boolean serverShutdown = plugin.getServer().isStopping();
         io.execute(() -> {
             if (db != null) {
-                try (var connection = db) {
-                    flush();
-                    connection.finish(serverShutdown && !broken);
+                try {
+                    boolean clean = serverShutdown && ready && !broken;
+                    try (var connection = db) {
+                        flush();
+                        connection.finish(clean);
+                    }
+                    if (clean && !broken) fence.finish();
                 } catch (Exception | LinkageError e) {
-                    fail("索引没有干净关闭，将保留断档标记", e);
+                    fail("Close failed; retaining tracking gap marker", e);
                 }
             }
         });

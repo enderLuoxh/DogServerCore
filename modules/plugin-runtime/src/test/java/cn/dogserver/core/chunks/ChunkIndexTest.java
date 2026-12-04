@@ -44,7 +44,58 @@ public final class ChunkIndexTest {
         try (var ignored = new ChunkIndex(directory, "different-world-ids")) {
             throw new AssertionError("changed worlds were accepted");
         } catch (java.sql.SQLException expected) {}
+        fenceRegression();
+        startupProtectionRegression(now, old);
         System.out.println("Chunk index regression OK");
+    }
+
+    private static void fenceRegression() throws Exception {
+        var directory = Files.createTempDirectory("dogcore-chunk-fence-test");
+        new TrackingFence(directory).recordDisabledRun();
+        check(!Files.exists(directory.resolve("gap.flag")), "no DB means first enable is allowed");
+        var fence = new TrackingFence(directory);
+        fence.begin();
+        try {
+            new TrackingFence(directory).begin();
+            throw new AssertionError("competing or crashed session accepted");
+        } catch (java.nio.file.FileAlreadyExistsException expected) {}
+        Files.writeString(directory.resolve("preview.tsv"), "test");
+        fence.finish();
+        check(!Files.exists(directory.resolve("preview.tsv")), "clean close invalidates report");
+        new TrackingFence(directory).begin(); // simulated startup error before SQLite opens
+        try {
+            new TrackingFence(directory).begin();
+            throw new AssertionError("startup error did not persist");
+        } catch (java.nio.file.FileAlreadyExistsException expected) {}
+        var disabled = Files.createTempDirectory("dogcore-chunk-disabled-test");
+        try (var db = new ChunkIndex(disabled, "test-world-ids")) {
+            db.finish(true);
+        }
+        new TrackingFence(disabled).recordDisabledRun();
+        try {
+            new TrackingFence(disabled).begin();
+            throw new AssertionError("disabled run did not invalidate older candidates");
+        } catch (java.nio.file.FileAlreadyExistsException expected) {}
+    }
+
+    private static void startupProtectionRegression(long now, long old) throws Exception {
+        var directory = Files.createTempDirectory("dogcore-chunk-startup-test");
+        var indexed = new ChunkIndex.Key(WORLD, 31, 32);
+        var unindexed = new ChunkIndex.Key(WORLD, 33, 34);
+        try (var db = new ChunkIndex(directory, "test-world-ids")) {
+            db.flush(Map.of(indexed, new ChunkIndex.Change(old, old, 1, false)));
+            db.finish(true);
+        }
+        try (var db = new ChunkIndex(directory, "test-world-ids")) {
+            var bufferedProtection = new ChunkIndex.Change(0, 0, 0, true);
+            db.flush(Map.of(indexed, bufferedProtection, unindexed, bufferedProtection));
+            check(db.scan(now, List.of(WORLD)).listed() == 0, "startup touches protect existing indexed chunks");
+            try (var conn = java.sql.DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("chunks.sqlite"));
+                 var st = conn.createStatement(); var rows = st.executeQuery("SELECT COUNT(*) FROM chunks")) {
+                check(rows.next() && rows.getInt(1) == 1, "startup touches do not enroll historic chunks");
+            }
+            db.finish(true);
+        }
     }
 
     private static void check(boolean value, String context) {
