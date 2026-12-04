@@ -146,9 +146,19 @@ final class ChunkIndex implements AutoCloseable {
     }
 
     void finish(boolean safe) throws SQLException {
+        boolean clean = safe && !priorGap;
         try (var s = db.createStatement()) {
-            s.executeUpdate(safe && !priorGap ? "UPDATE epoch SET dirty=0 WHERE id=1"
+            s.executeUpdate(clean ? "UPDATE epoch SET dirty=0 WHERE id=1"
                     : "UPDATE epoch SET gap=1 WHERE id=1");
+            if (!clean) return;
+            // The caller keeps the external gap marker until checkpoint and close both succeed.
+            s.execute("PRAGMA busy_timeout=750");
+            try (var checkpoint = s.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)")) {
+                if (checkpoint.next() && checkpoint.getInt(1) == 0
+                        && checkpoint.getInt(2) == 0 && checkpoint.getInt(3) == 0) return;
+            }
+            s.executeUpdate("UPDATE epoch SET gap=1, dirty=1 WHERE id=1");
+            throw new SQLException("Chunk index WAL could not be cleanly checkpointed");
         }
     }
 

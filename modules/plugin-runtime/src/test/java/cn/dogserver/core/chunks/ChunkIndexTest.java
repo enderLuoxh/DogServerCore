@@ -46,6 +46,8 @@ public final class ChunkIndexTest {
         } catch (java.sql.SQLException expected) {}
         fenceRegression();
         startupProtectionRegression(now, old);
+        snapshotRestoreRegression(now, old);
+        busyCheckpointRegression(old);
         System.out.println("Chunk index regression OK");
     }
 
@@ -95,6 +97,51 @@ public final class ChunkIndexTest {
                 check(rows.next() && rows.getInt(1) == 1, "startup touches do not enroll historic chunks");
             }
             db.finish(true);
+        }
+    }
+
+    private static void snapshotRestoreRegression(long now, long old) throws Exception {
+        var source = Files.createTempDirectory("dogcore-chunk-snapshot-source");
+        var target = Files.createTempDirectory("dogcore-chunk-snapshot-restore");
+        var k = new ChunkIndex.Key(WORLD, -25, 72);
+        try (var db = new ChunkIndex(source, "three-world-ids")) {
+            db.flush(Map.of(k, new ChunkIndex.Change(old, old, 12, false)));
+            db.finish(true);
+            Files.copy(source.resolve("chunks.sqlite"), target.resolve("chunks.sqlite"));
+        }
+        try (var restored = new ChunkIndex(target, "three-world-ids")) {
+            check(!restored.hasGap(), "checkpoint preserved the clean epoch in the copy");
+            check(restored.scan(now, List.of(WORLD)).listed() == 1, "checkpoint preserved candidate data");
+            restored.finish(true);
+        }
+        try (var ignored = new ChunkIndex(target, "other-world-ids")) {
+            throw new AssertionError("copy accepted a different world identity");
+        } catch (java.sql.SQLException expected) {}
+    }
+
+    private static void busyCheckpointRegression(long old) throws Exception {
+        var directory = Files.createTempDirectory("dogcore-chunk-snapshot-busy");
+        var fence = new TrackingFence(directory);
+        fence.begin();
+        try (var db = new ChunkIndex(directory, "three-world-ids");
+             var reader = java.sql.DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("chunks.sqlite"))) {
+            reader.setAutoCommit(false);
+            try (var statement = reader.createStatement(); var held = statement.executeQuery("SELECT dirty FROM epoch")) {
+                check(held.next(), "reader holds a consistent transaction");
+                var k = new ChunkIndex.Key(WORLD, 1, 2);
+                db.flush(Map.of(k, new ChunkIndex.Change(old, old, 12, false)));
+                try {
+                    db.finish(true);
+                    throw new AssertionError("blocked checkpoint was treated as a clean exit");
+                } catch (java.sql.SQLException expected) {
+                    check(expected.getMessage().contains("checkpointed"), "failure is checkpoint-related");
+                }
+            }
+            reader.rollback();
+        }
+        check(Files.exists(directory.resolve("gap.flag")), "failed checkpoint retained the external marker");
+        try (var db = new ChunkIndex(directory, "three-world-ids")) {
+            check(db.hasGap(), "failed checkpoint persisted the database gap");
         }
     }
 
