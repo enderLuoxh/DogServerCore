@@ -1,0 +1,21 @@
+dependencies {
+    implementation project(':stock-domain')
+    compileOnly rootProject.ext.vettedPlatformDependencies
+    testImplementation rootProject.ext.vettedPlatformDependencies
+}
+tasks.named('test') { enabled = false }
+tasks.register('homeDifferential', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.stock.JavaStockHomeDifferential'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn homeDifferential
+tasks.register('viewBoundary') {
+    doLast {
+        sourceSets.main.java.files.each { f ->
+            if (f.text =~ /(?m)^import (cn\.dogserver\.core|org\.geysermc|com\.fluxcraft)\./) throw new GradleException("Java stock view leaked implementation: $f")
+        }
+    }
+}
+compileJava.dependsOn viewBoundary

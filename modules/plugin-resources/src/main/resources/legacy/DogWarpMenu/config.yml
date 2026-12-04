@@ -1,0 +1,37 @@
+# [公共传送菜单] 自动读取 EssentialsX 的全部 /setwarp 传送点。
+menu:
+  java-title: '&b&l公共传送点'
+  bedrock-title: '&b&l公共传送点'
+  bedrock-page-size: 15
+  back-command: 'dgeysermenu open main'
+  # 使用基岩版原生材质路径，避免依赖服务器资源包。
+  default-bedrock-icon: 'textures/items/ender_pearl'
+
+# [玩家公共点] 每名玩家最多3个；管理员不受此项影响的是“官方点”，玩家点仍按所有者计数。
+limits:
+  player-max: 3
+
+# [创建限制] 只允许在以下世界发布；留空 [] 表示允许所有世界。
+creation:
+  allowed-worlds:
+    - home_world
+    - survival_world
+    - survival_world_nether
+    - survival_world_the_end
+
+# [玩家公共点传送] 倒计时内移动会自动取消。
+teleport:
+  delay-seconds: 3
+
+# [世界中文名] 只影响菜单显示，不修改真实世界名称。
+world-names:
+  home_world: '家园服'
+  survival_world: '世界服'
+  survival_world_nether: '世界服地狱'
+  survival_world_the_end: '世界服末地'
+
+# [单独美化官方点] 键名填写 /setwarp 使用的名称（英文建议用小写）。
+# 玩家自己发布的公共点会自动使用玩家填写的名称、介绍和评分。
+official-settings:
+  example:
+    display-name: '示例传送点'

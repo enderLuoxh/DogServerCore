@@ -1,0 +1,33 @@
+audit/** -text
+migration/*.log -text
+migration/domain-api.txt -text
+
+migration/stage2/B16/** -text
+modules/plugin-runtime/THIRD-PARTY/** -text
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+
+modules/plugin-resources/src/main/resources/** -text
+modules/platform-config/src/main/resources/** -text
+
+migration/stage2/B17/** -text
+
+migration/stage2/B33/** -text
+migration/stage2/B33/**/*.log -diff
+
+migration/stage2/B34/** -text
+migration/stage2/B34/**/*.log -diff
+
+migration/stage2/B38/** -text
+migration/stage2/B38/**/*.log -diff
+
+migration/stage2/B51C/** -text
+migration/stage2/B51C/**/*.log -diff
+
+migration/stage2/B52C/** -text
+migration/stage2/B52C/**/*.log -diff
+
+migration/stage2/B55C/** -text
+migration/stage2/B55C/**/*.log -diff
+
+migration/stage2/B57C/** -text -diff

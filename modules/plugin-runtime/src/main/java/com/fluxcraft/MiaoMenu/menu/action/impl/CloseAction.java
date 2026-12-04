@@ -1,0 +1,12 @@
+package com.fluxcraft.MiaoMenu.menu.action.impl;
+
+import com.fluxcraft.MiaoMenu.menu.action.MenuAction;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+
+public class CloseAction implements MenuAction {
+   @Override
+   public void execute(Player var1, String var2, Plugin var3) {
+      var1.closeInventory();
+   }
+}

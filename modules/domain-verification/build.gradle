@@ -1,0 +1,20 @@
+dependencies {
+    implementation project(':market-domain')
+    implementation project(':daily-domain')
+}
+sourceSets.main.java {
+    setSrcDirs([rootProject.file('tests')])
+    include 'MarketTest.java', 'MarketLimitsTest.java', 'MarketEconomyTest.java', 'DailyTest.java'
+}
+def checks = ['MarketTest', 'MarketLimitsTest', 'MarketEconomyTest', 'DailyTest'].collect { entry ->
+    tasks.register("run${entry}", JavaExec) {
+        dependsOn classes
+        executable = 'D:/Java/25/bin/java.exe'
+        classpath = sourceSets.main.runtimeClasspath
+        mainClass = entry
+        maxHeapSize = '512m'
+        workingDir = rootProject.projectDir
+    }
+}
+tasks.register('domainRegression') { dependsOn checks }
+check.dependsOn domainRegression

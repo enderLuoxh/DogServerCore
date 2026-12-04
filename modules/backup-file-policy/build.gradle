@@ -1,0 +1,16 @@
+// Recovered only from the user's unencrypted rc14 class, with source/bytecode evidence.
+tasks.register('policyRegression', JavaExec) {
+    dependsOn testClasses
+    executable = 'D:/Java/25/bin/java.exe'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.backup.BackupFilePolicyTest'
+    // Isolated-load differential: rc14 baseline class vs recovered compiled class.
+    args = [
+        file("$rootDir/baseline/rc14.jar").absolutePath,
+        sourceSets.main.output.classesDirs.singleFile.absolutePath
+    ]
+}
+check.dependsOn policyRegression
+
+// This project uses the executable regression above; no unconfigured JUnit task.
+tasks.named('test') { enabled = false }

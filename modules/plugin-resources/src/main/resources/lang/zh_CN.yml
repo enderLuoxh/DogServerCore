@@ -1,0 +1,538 @@
+# 统一中文语言文件，支持 & 颜色代码；保留动态参数，修改后 /dogcore reload
+no-permission: '&c你没有使用该命令的权限。'
+player-only: '&c该命令只能由玩家使用。'
+reload-complete: '&a[大黑狗综合核心] 配置、语言和模块已安全重载。'
+status-header: '&6&l大黑狗综合核心 &7- 模块状态'
+status-enabled: '&a已启用'
+status-disabled: '&c已关闭'
+async-status: '&7异步 I/O：运行 {active}，排队 {queued}'
+stats:
+  header: '&6&l个人游戏统计'
+  blocks: '&f累计挖掘：&e{value} &f个方块'
+  placed: '&f方块放置：&e{value} &7（按方块物品使用统计）'
+  used: '&f使用物品：&e{value} &f次'
+  kills: '&f击杀生物：&e{value} &f个'
+  player-kills: '&f击杀玩家：&e{value} &f次'
+  deaths: '&f累计死亡：&e{value} &f次'
+  distance: '&f移动距离：&e{value} &f公里'
+  play-time: '&f在线时长：&e{days}天{hours}小时{minutes}分钟'
+residence:
+  no-place-permission: '&c你没有该领地的放置权限。'
+  no-use-permission: '&c你没有该领地的使用权限。'
+  menu-unavailable: '&c领地菜单暂时不可用，请检查领地功能模块是否已加载。'
+tnt-limiter:
+  limited: '&8[&cTNT限流&8] &e该区块活跃 TNT 已达到上限 &c{limit}&e，新 TNT 已被拦截。'
+  reloaded: '&8[&cTNT限流&8] &a配置已重新载入，当前单区块上限：&e{limit}'
+  status: '&8[&cTNT限流&8] &f单区块活跃 TNT 上限：&e{limit} &7| &f当前区块：&e{current}'
+entity-cleaner:
+  warning: '&e[实体清理] &f将在 &c{seconds}秒 &f后清理掉落物和未命名生物。'
+  done: '&a[实体清理] &f清理 &e{count} &f个实体（掉落物 {items}，经验球 {experience}，敌对怪 {monsters}）。'
+trash:
+  title: '&6&l掉落物找回 &7({page}/{pages})'
+  previous: '&e上一页'
+  next: '&e下一页'
+  close: '&c关闭'
+  recovered: '&a已取回物品。'
+  partial: '&e背包空间不足，只取回了能放下的部分。'
+menu-clock:
+  no-sell: '&c菜单钟已绑定，不能出售。请先切换到其他物品。'
+  no-drop: '&e菜单钟已与背包绑定，不能丢弃。'
+  no-container: '&e菜单钟不能放入箱子、外部容器或商店。'
+  inventory-full: '&c背包已满，暂时无法补发菜单钟，请清理一个空位后重新进服。'
+  given: '&a已将菜单钟绑定到你的背包。'
+flight:
+  packages: '&6付费飞行套餐： &e/buyfly 30m &7| &e/buyfly 2h &7| &e/buyfly 1d'
+  invalid-package: '&c飞行套餐配置无效，请联系管理员。'
+  not-enough: '&c狗头币不足，需要 {price} 狗头币。'
+  withdraw-failed: '&c扣款失败，请联系管理员。'
+  purchased: '&a已购买 {added} 飞行时间，当前剩余 {remaining}。'
+  creative: '&e创造或旁观模式不能使用付费飞行管理。'
+  home-only: '&c飞行只能在家园地图开启。'
+  no-time: '&c你没有可用飞行时间，请先购买。'
+  enabled: '&a已开启付费飞行，剩余 {remaining}。'
+  disabled: '&e已关闭付费飞行，剩余 {remaining}。'
+  world-paused: '&e已离开家园地图，飞行计时已自动暂停。'
+  expired: '&e你的付费飞行时长已到期。'
+redstone-guard:
+  activated: '&8[&c红石托底&8] &c服务器 TPS 已连续 &e{seconds} 秒&c低于 &e{threshold}&c，全服红石暂停
+    &e{minutes} 分钟&c。'
+  recovered: '&8[&c红石托底&8] &a保护时间结束，全服红石已自动恢复。'
+  manual-paused: '&8[&c红石托底&8] &e管理员已手动暂停全服红石 &f{minutes} 分钟&e。'
+  manual-resumed: '&8[&c红石托底&8] &a管理员已手动恢复全服红石。'
+  status-active: '&8[&c红石托底&8] &f状态：&c红石已暂停 &7| &f剩余：&e{remaining} &7| &fTPS：&e{tps}'
+  status-normal: '&8[&c红石托底&8] &f状态：&a正常 &7| &fTPS：&e{tps} &7| &f连续低 TPS：&e{lowtime}'
+  reloaded: '&8[&c红石托底&8] &a配置已重新载入。'
+  invalid-minutes: '&c分钟数必须是整数。'
+  already-normal: '&a红石当前已经是正常状态。'
+  usage: '&e用法：/redstoneguard [status|pause [分钟]|resume|reload]'
+tpa:
+  no-online-player: '&e当前没有其他在线玩家。'
+  player-offline: '&c该玩家已经离线。'
+  not-found: '&c找不到在线玩家：&f{player}'
+  self: '&c不能向自己发送传送申请。'
+  sent-to: '&a申请已发送：你传送到 &e{player} &a身边。'
+  sent-here: '&a申请已发送：让 &e{player} &a传送到你身边。'
+  request-to: '&6[传送申请] &e{player} &f想传送到你身边。'
+  request-here: '&6[传送申请] &e{player} &f想让你传送到 TA 身边。'
+  java-actions: '&f输入 &a/tpaccept &f接受，或 &c/tpdeny &f拒绝。'
+  none: '&c没有待处理的传送申请，或申请已经过期。'
+  sender-offline: '&c申请者已经离线。'
+  countdown: '&e3 秒后你将传送到 &6{player} &e身边。'
+  accepted: '&a你已接受申请，&e{player} &a将传送到你身边。'
+  success: '&a传送成功。'
+  failed: '&c传送被其他插件拒绝，请联系管理员。'
+  arrived: '&a对方已传送到你身边。'
+  denied: '&e已拒绝传送申请。'
+  denied-notify: '&c{player} 拒绝了你的传送申请。'
+  warzone-blocked: '&c战域大厅、搜打撤、起床战争和竞技场内不能使用玩家互传。'
+backup:
+  archive-1909f3fe5e87: 密码不能包含换行或空字符
+  archive-1d56c2430fd4: 备份已取消
+  archive-6c15ffef99ac: 未设置备份目录
+  archive-90c601957037: 备份目录不能是服务器目录或它的上级目录
+  archive-ae282914c804: 7-Zip 的 ZIP 密码请使用英文、数字和英文符号；中文密码请使用 7z 格式
+  archive-b27b374e07ea: 没有可以备份的文件
+  archive-b4b66f0af622: 不支持包含换行的文件名
+  cleanupOldInventoryBackups-e2cea4080988: '[数据清理] 背包备份清理失败：{0}'
+  cleanupOldServerLogs-d3d45bfb4371: '[数据清理] 服务端历史日志清理失败：{0}'
+  createBackup-228181b02172: 备份失败，服务器继续运行：{0}
+  deleteEmptyDirectories-ad74d042796c: '[数据清理] 清理空备份目录失败：{0}'
+  detailedMessage-0c162c5a1694: ；原因：
+  detailedMessage-946237a66540: 备份正在停止，服务器继续运行
+  disable-16ff4afe8265: 备份线程正在退出，暂不可再次启用。
+  enable-6bd61ba445db: '[手动备份] 已就绪；加密临时文件与正式备份使用同一个本地目录。'
+  enable-919355b240d5: 旧备份任务尚未退出。
+  enable-a6e90038dcba: 独立备份插件仍在运行。
+  executable-8846f99f7245: 请把 {0} 放入 {1}
+  execute-360806e890ac: 7-Zip 执行失败，退出码 {0}，本次备份未发布
+  execute-45bb483bb7f1: 7-Zip 执行超时
+  lambda_fail_0-5f5ea7e9473c: '{0}[手动备份] {1}'
+  lambda_onCommand_1-a253071c7f6d: LuckPerms 权限快照未在规定时间内生成，已取消本次备份。
+  lambda_runArchive_0-40857309dd4b: '&a[手动备份] 完成：{0}'
+  lambda_runCleanupCycle_0-5ecd97e13ca3: '{0}[数据清理] CoreProtect 14天前日志清理已交给后台执行。'
+  lambda_runCleanupCycle_0-a6356c1f1934: '{0}[数据清理] 背包备份清理完成：删除 {1} 个文件，约 {2} MB。'
+  lambda_runCleanupCycle_0-c5713293046b: '{0}[数据清理] CoreProtect 未启用或清理已在今天执行。'
+  lambda_runCleanupCycle_0-dfbda873635d: '{0}[数据清理] 服务端历史日志清理完成：删除 {1} 个文件，约 {2} MB。'
+  level-9488f1b0c4b9: 压缩等级只能是 0、1、3、5、7、9
+  localExecutable-0a1c6d13612b: 请给 {0} 设置执行权限（chmod u+x）
+  localExecutable-3346ad24d1d6: 7-Zip 程序没有执行权限：{0}
+  markCleanupRanToday-d13c7d1b407b: '[数据清理] 无法写入清理状态：{0}'
+  onCommand-28992ae3d287: '{0}[手动备份] 已有备份任务正在运行。'
+  onCommand-4d25d6d3efd9: LuckPerms 导出命令执行失败。
+  onCommand-7e5b8deb3548: 没有备份管理权限。
+  onCommand-8f1d5d4764e6: 无法清理旧的 LuckPerms 权限快照：{0}
+  onCommand-add324bf2302: '&e备份或清理正在执行，稍后再重载配置。'
+  onCommand-c468887827c4: '{0}[手动备份] 配置已重新加载。'
+  onCommand-d8e29f132e1e: 备份准备失败，服务器继续运行：{0}
+  onCommand-d93eea56c6cb: '{0}[手动备份] 正在保存世界并导出权限数据，请稍候……'
+  onCommand-ecbabc8ef9cc: '{0}用法：/serverbackup、/serverbackup cleanup 或 /serverbackup
+    reload'
+  onCommand-f11910e370cb: 备份模块未启用。
+  onCommand-fef9f4ab4f82: '{0}[数据清理] 正在按配置异步清理旧数据……'
+  purgeCoreProtect-e9a0a2d912d8: '[数据清理] 已执行 CoreProtect：{0}'
+  readPassword-b97a48d9ad1a: 备份密码至少需要 8 个字符；留空可关闭加密。
+  reloadConfig-259bafe6aceb: 缺少 backup 配置或备份路径，请先完成迁移。
+  runArchive-8f276c590fc7: 备份失败：{0}
+  runCleanupCycle-2423bbf46041: '[数据清理] 已删除 {0} 个过期服务端历史日志，约 {1} MB。'
+  runCleanupCycle-5acdec6ca5bf: '[数据清理] 已删除 {0} 个过期玩家背包备份，约 {1} MB。'
+  runCleanupCycle-eaa3ba7e1e6c: 旧数据清理失败，服务器继续运行：{0}
+  submit-f2270b8550be: 备份队列已满或正在关闭，请稍后重试。
+  validate-51da517774aa: 备份格式只能是 zip 或 7z
+  validate-71e099c2699d: LP 导出等待时间应在 1～600 秒之间
+buyback:
+  admin-03f14b28816c: /shulkersell admin pending，人工核对并补偿完毕后 /shulkersell admin resolve
+    流水ID confirm
+  admin-4d8d78ee9ccf: 没有该流水
+  admin-823a4aa29291: 回收人工核对
+  admin-fe2e8bf2209e: 没有回收核对权限
+  bedrockPreview-0eb447a883c9: 确认出售，潜影盒保留
+  bedrockPreview-16f83ded0d24: '
+
+    第 '
+  bedrockPreview-26e10cfde9a6: '保留所有潜影盒、特殊物品及排除项
+
+    '
+  bedrockPreview-2cd0f3be8738: 取消
+  bedrockPreview-8a8542f69648: 下一页
+  bedrockPreview-adfea8c31d64: 确认出售
+  bedrockPreview-c9b9ae7a6144: 上一页
+  bedrockPreview-df1c26055f9f: '总计 '
+  bedrockPreview-eff1a17390b5: ' 个，税后到账 '
+  bedrockPreview-f976f2c291d0: ' 页，报价60秒有效'
+  commit-3ce553ce5479: '&c到账失败且背包被其他操作改变，请管理员按流水核对 {0}'
+  commit-4181782d4ede: '&e服务器规则取消了本次出售'
+  commit-455a6d5793d3: '&c结算异常，请管理员核对流水 {0}'
+  commit-5868c9c548f8: '&a已出售 {0} 个物品，到账 {1} 狗头币，潜影盒和未售物品已保留'
+  commit-69bda02622b4: '[潜影盒回收] 库存恢复待人工核对 {0} {1}'
+  commit-6dc4ab1b054f: '&e商城繁忙，未扣除物品，请重试'
+  commit-7ad0318820ce: 回收价格历史
+  commit-90ad374248ea: '&e到账失败，物品已原样恢复'
+  commit-98aea1ae92f9: '[潜影盒回收] {0} {1} {2}'
+  commit-ba712bdbeb70: '&e行情或库存改变，请重新确认'
+  commit-e4259a95bb14: 潜影盒出售流水
+  confirm-bc97c0945791: 潜影盒回收备份
+  confirm-da5ed58df529: '&c无法备份本次交易，未扣除物品'
+  confirm-f49f37614e51: '&e物品、价格或回收条件改变，请重新确认'
+  enable-34cb768a2279: 预览出售背包及潜影盒内普通商品
+  enable-3de85a89c0e0: '[潜影盒回收] 无法启用，原商城不受影响：{0}'
+  enable-7eacf64e725a: '[潜影盒回收] 背包和全部潜影盒合并计价，确认后出售普通商品，盒子保留'
+  enable-a74b539731f5: 箱内回收
+  journal-e461fb3de55c: 交易快照超限
+  lambda_admin_0-e777ebf55599: '{0} 玩家 {1}'
+  lambda_admin_2-fdb06bceeacb: 已记录人工处理完成，没有再次支付或修改背包
+  lambda_admin_3-7e0c548825f4: 记录失败，继续冻结
+  lambda_confirm_2-1cf80e506225: '&c交易备份失败，物品和余额未改变'
+  lambda_recover_0-bf88af7619dd: 流水异常，未覆盖原文件
+  lambda_recover_1-19384b50946e: '[潜影盒回收] {0} 笔历史流水待人工核对，仅冻结相关玩家'
+  lambda_recover_2-3f676875c728: '[潜影盒回收] 流水读取失败，回收暂停：{0}'
+  open-2c273555c5c3: '&c无法生成预览，物品和余额未改变'
+  open-35b44da0038b: '&e当前无法回收，或有结算待管理员核对'
+  open-d0c433aee121: '[潜影盒回收] 预览失败：{0}'
+  open-d7a285db147e: '&e没有可回收的普通商品，已排除特殊物品和受保护的盒子'
+  open-f63389edf5d5: '&e上一笔交易仍在处理'
+  openShop-24ead8c9d948: '&7盒子、排除项和特殊物品保留'
+  openShop-b4161ba5b81e: '&e一键出售，包含潜影盒'
+  openShop-b93b976beac1: '&7先预览，再确认'
+  openShop-dfd970716fbb: '&7出售背包和全部潜影盒内普通商品'
+  preview-0eb447a883c9: 确认出售，潜影盒保留
+  preview-16c7e7d6dafc: '&a确认出售，到账 {0}'
+  preview-1f6905c8f40f: '&c取消'
+  preview-2ea8a9f44452: '&7共 {0} 个物品，扫描 {1} 个潜影盒'
+  preview-374a6dca177d: '&7盒子和未出售物品保留'
+  preview-8a8542f69648: 下一页
+  preview-a6d34bb78d4a: 不扣除物品和余额
+  preview-c9b9ae7a6144: 上一页
+  preview-c9f3af9a26fe: '&7税后到账 {0}'
+  preview-d408ad836ceb: '&7出售 {0} 个'
+  quote-7ee441b58f51: 无效税率
+  quote-b7cc32ea4616: 回收金额超限
+  recover-2eb01a9ede28: 回收流水核验
+  summary-28e31f616815: '
+
+    合计 '
+  summary-3fd8342b8770: '只出售手持盒内普通商品
+
+    '
+  summary-93059462c35a: ' 类，Java界面可分页查看
+
+    '
+  summary-970fbe281a96: '保留所有盒子、排除项和特殊物品
+
+
+    '
+  summary-dff74742a6f0: '另有 '
+  summary-e57d5d5a54cd: '
+
+    报价60秒有效，物品或价格改变需重新确认'
+  summary-e95440f489d7: '出售背包及全部潜影盒内普通商品
+
+    '
+  summary-eff1a17390b5: ' 个，税后到账 '
+daily-tasks:
+  admin-4eeac8f03fa6: 没有待核对流水
+  admin-50229bfe1170: 没有每日任务管理权限
+  admin-8a9ba7369f99: /daily admin pending 玩家UUID，或 resolve 玩家UUID 流水ID applied|cancel
+    confirm
+  admin-95b8740457c2: 流水不存在或仍在保存
+  admin-bcf8393b24e2: 请让该玩家先打开 /daily 加载存档
+  admin-cff29d68118a: 待核对 {0}
+  admin-dc3b97430bbf: 只支持 applied 或 cancel
+  applyMoney-0e1c5a13adb3: '[每日任务] 经济结果不确定，不自动重试：{0} {1} {2}'
+  applyMoney-162ce0e63a93: '&c任务结算待管理员核对，流水 {0}'
+  applyMoney-9925f43b0dd2: 经济接口未返回结果
+  confirmRefresh-1c00d4f77b04: 确认刷新一个任务
+  confirmRefresh-1d6d4cf86844: 确认刷新
+  confirmRefresh-2cd0f3be8738: 取消
+  confirmRefresh-39b2755b73fc: 免费刷新
+  confirmRefresh-3d9dc5c58aa7: 花费50狗头币
+  confirmRefresh-4af228dca53e: 支付50狗头币刷新
+  confirmRefresh-649a0fc7237e: 免费
+  confirmRefresh-77f62e621af0: 确认刷新第 {0} 个任务
+  confirmRefresh-78b6c5bdac2d: '&e只能刷新未完成任务'
+  confirmRefresh-7bfd448976ba: 返回任务
+  confirmRefresh-8164a4835891: '替换第 {0} 个任务，{1}
+
+    该任务进度重置，其他三个任务不变
+
+    本次{2}'
+  enable-67c7032fd861: 当前可用任务至少需要5种，以便替换一个任务
+  enable-7bed33a502fb: 每日任务仍在保存，请稍后重载
+  enable-961af41e8f44: 每日任务奖励须在0至500狗头币之间：{0}
+  enable-9ee179d86260: 每日任务需要经济服务
+  execute-558ee63230d5: '&e请先登录，并确认拥有每日任务权限'
+  execute-738d47b13545: 参数不正确
+  execute-82f6173a2954: 玩家使用 /daily，管理员 /daily admin pending 玩家UUID
+  flush-2e8c8fc28ca6: 每日任务存档
+  home-1ea58d1ebb90: '&7奖励 {0} 狗头币'
+  home-2df3f8612cbe: '{0}
+
+    {1}，奖励 {2} 狗头币'
+  home-2e49f91602d9: 已完成，奖励已到账
+  home-4028b2274618: '&7之后每次50狗头币，其他进度保留'
+  home-55540ce94eb2: '每天4个任务
+
+    每日前2次免费刷新，之后每次50狗头币
+
+    今天已刷新 {0} 次，剩余免费 {1} 次{2}'
+  home-7c9c1acbe17d: '&7剩余免费 {0} 次'
+  home-9dccb3c50206: '
+
+    有结算待管理员核对'
+  home-a1853a5b446e: '&a已完成'
+  home-a5b17349906a: 今日刷新 {0} 次
+  home-cacb326229c2: 已完成，奖励结算中
+  home-e5ef21ae155d: 每日任务
+  home-f22dc279aa78: '&e点击可刷新该任务'
+  lambda_admin_0-9d0ac87959bb: 已记录人工核对结果，没有再次调用经济接口
+  lambda_confirmRefresh_0-fcf72f2aad0c: '&e确认已过期，请重新打开'
+  lambda_finish_0-7aafc6f773f9: '&e余额不足或经济服务拒绝扣费，任务和刷新次数未改变'
+  lambda_finish_0-7c14b8f1d5f3: '&e奖励暂未到账，任务已完成，系统稍后自动重试'
+  lambda_finish_0-c27949926e63: '&a每日任务完成，{0}，已到账 {1} 狗头币'
+  lambda_finish_0-e0e81ad45bfc: '&a已刷新第 {0} 个任务，其他任务进度保留'
+  lambda_flush_2-0e0d0005d5de: '[每日任务] 存档失败，冻结该玩家的任务结算，未重试资金操作：{0} {1}'
+  lambda_home_0-86115e4dec1a: '&a该任务已完成，不可刷新'
+  lambda_load_0-e5d9154b7865: 存档异常，未覆盖原文件
+  lambda_load_1-eaa74d3269e3: '&e每日任务有一笔结算待管理员核对，暂不重复扣费或发奖'
+  lambda_load_2-3e7917251f3d: '[每日任务] {0} {1}'
+  lambda_load_2-afba2e88d094: '&c每日任务存档读取失败，原文件已保留'
+  load-08ed6abf4c70: 读取每日任务
+  refresh-2357003a1b28: '&e任务或日期已改变，请重新打开'
+  refresh-ab41ccf4545b: '&e正在保存或有结算待核对，请稍后重试'
+  route-e602c1d6df54: 每日任务暂不可用，其他功能不受影响
+  write-9047189a304f: 每日任务写盘失败
+shop:
+  bedrockItems-2b66597495f3: 第 {0}/{1} 页，点击商品查看价格
+  bedrockItems-44f94ef284cf: 返回分类
+  bedrockItems-8a8542f69648: 下一页
+  bedrockItems-c9b9ae7a6144: 上一页
+  bedrockItems-f2717e0436ae: '生物运输笼
+
+    空笼价格：{0} 狗头币'
+  bedrockSell-073de3cf8e10: '{0} × {1}
+
+    点击确认出售'
+  bedrockSell-44224f9279c9: 从背包选择需要出售的普通物品。特殊物品和钟表不参与回收。
+  bedrockSell-71e1c2152381: 出售物品 {0}/{1}
+  bedrockSell-8a8542f69648: 下一页
+  bedrockSell-c9b9ae7a6144: 上一页
+  bedrockSell-cfc23cc9dda2: 一键出售，包含背包和所有潜影盒
+  bedrockSell-e598d3980853: 返回商店
+  capacityText-7e555a854b11: 背包空格 {0} 格，该商品还能装 {1} 个
+  category-887d938275c7: 杂项
+  checkJavaQuote-e097368f456a: '&e购买数量或价格已更新，请重新确认。'
+  clean-67bee6acfc3c: 未命名
+  completeBuy-26177520c16d: '&c发货未完成，购买已取消并退款。'
+  completeBuy-347a83ded83b: '&c余额不足或扣款失败。'
+  completeBuy-54b7992087db: '&e商品价格已更新，请重新确认。'
+  completeBuy-61eac73332f2: '&c发货和自动退款失败，请联系管理员核对余额。'
+  completeBuy-641287dd25ed: '&a购买成功：{0} × {1}，花费 {2} 狗头币。'
+  completeBuy-9ef60288d64a: 批量购买退款未成功：{0}，金额 {1}
+  completeBuy-aac263a406f8: '&c背包空间不足，{0}，未扣费。'
+  completeBuy-b519fae62e67: '&e商品已变更或下架，请重新打开商店。'
+  completeBuy-dd0b8c6f1be4: '&c库存不足，未扣费。'
+  completeBuy-e5c5f1423796: '&c创造模式下不能购买。'
+  confirmBuy-2a589f657458: '&a确认购买'
+  confirmBuy-441e53e61a6e: 确认购买
+  confirmBuy-88c1795790cf: 修改数量
+  confirmBuy-db9eab00dae9: '{0} × {1}
+
+    合计：{2} 狗头币
+
+    {3}'
+  confirmSell-1f6905c8f40f: '&c取消'
+  confirmSell-667432ccfdff: '&e确认出售'
+  confirmSell-f6ef89be19f7: '&f{0} × {1}
+
+    &7可获得：&e{2} 狗头币'
+  lambda_bedrockSell_1-fe52ef42ce6b: '&e请先手持需要回收内容物的潜影盒。'
+  lambda_lambda_openHeldSell_0_0-32f45cd7a9e8: '&c出售数量不正确。'
+  lambda_openBuyQuantity_1-4a443ccb3c2e: '&e购买数量无效，{0}。'
+  lambda_openItem_1-48e9238da712: 出售 {0}
+  lambda_openItem_1-5e29d121dda0: 数量
+  lambda_openItem_3-c274ee61bbe4: '&c请输入 1–2304 之间的整数。'
+  lambda_openSearch_1-a41764b4f6fc: '&c请输入搜索关键词。'
+  loadChineseNames-4d5f00b0e4ac: 读取 Geyser 中文商品名失败，将继续使用内置名称：{0}
+  loadChineseNames-c59fab13786a: 读取内置中文商品名失败：{0}
+  money-460b3574e4bd: 不可用
+  onEnable-fdaaae3b554a: 基岩版商店购买/出售原生表单已启用。
+  onJavaPurchaseChoice-e743e2a2cb8d: '&e{0}，选中数量已限制在可装范围内。'
+  open-befb988487fe: '&7点击购买一个空笼'
+  open-c4432d544249: '&e空笼价格：{0} 狗头币'
+  open-d59b42f32d7b: '&6生物运输笼'
+  openBuyQuantity-12254b708f91: 快捷数量
+  openBuyQuantity-24e74914b271: '{0} 个{1}'
+  openBuyQuantity-53d704cb891d: （10组）
+  openBuyQuantity-724335e08786: '{0}
+
+    输入任意数量，或选择快捷数量。提交后先确认总价，不会直接扣费。'
+  openBuyQuantity-8aa82f4c9fe1: 数量，选择快捷项时以快捷项为准
+  openBuyQuantity-8c6aaf4d3a8d: '&e{0}，请先整理背包。'
+  openBuyQuantity-c6dd40c3fcc3: 手动输入
+  openBuyQuantity-e79b0d41677b: 购买 {0}
+  openBuyQuantity-fe0564a072b8: 装到上限（{0} 个）
+  openCategories-800b779aed73: '&7请选择分类：'
+  openCategories-a13d5b00b491: '&7返回商店'
+  openCategories-c26f725419d2: '&6商品分类'
+  openItem-33aa7a3b1228: 可出售数量：{0}{1}
+  openItem-572cf45ba436: 返回
+  openItem-75c59b86251b: 出售
+  openItem-fe885e46fbd8: 购买，选择数量
+  openMain-1cf94b62b699: '&6&l大黑狗商店'
+  openMain-47c1f870e6ed: '&b搜索商品
+
+    &7支持中文名和材料ID'
+  openMain-7a130c0e374e: '&a购买商品
+
+    &7按分类浏览'
+  openMain-9cb7f1007be1: '&e出售物品
+
+    &7选择背包中可出售的物品'
+  openMain-9ec76c206752: '&7返回经济服务'
+  openMain-bf5a3e0cb668: '&7使用狗头币购买或出售物品，价格与原商店完全共用。'
+  openSearch-00bb62facf55: '&f关键词'
+  openSearch-82c44fa5d818: 例如：石头、橡木、diamond、redstone
+  openSearch-a391d814b619: '&b&l搜索商品'
+  openSearchResults-2fa4c7fb877c: '&c没有找到商品，请换一个中文名或材料ID。'
+  openSearchResults-36b507c90b5c: '&e重新搜索'
+  openSearchResults-7fc56f01727b: '&b下一页'
+  openSearchResults-9a245b6d39de: '&b上一页'
+  openSearchResults-a13d5b00b491: '&7返回商店'
+  openSearchResults-a3de7f95e5ec: '&7共 {0} 个结果，第 {1}/{2} 页。'
+  openSearchResults-b6637c3027c8: '&b搜索：{0}'
+  priceText-ca154245f65e: '{0} 狗头币'
+  renderJava-117de24403c0: +640（10组）
+  renderJava-7345a379b049: 背包没有可用空间
+  renderJava-7e651e601f8e: 清零
+  renderJava-c58dc7e46aa5: 请先选择购买数量
+  renderJava-fe0564a072b8: 装到上限（{0} 个）
+  sell-b76c608f2286: '&c可出售物品数量不足。'
+  sell-ddf23625822c: '&c入账失败，物品已退回。'
+  sell-f61978b7ef4b: '&a出售成功：&f{0} × {1}&a，获得 &e{2} 狗头币。'
+  tradeSummary-349df086d4f6: 禁购
+  tradeSummary-5304a1a91b4e: '&a买 {0} &7| &e卖 {1}'
+  tradeSummary-c7e007850a26: 禁售
+stock-market:
+  accountText-66ea81b38cb2: '&f可用资金 &6{0} &f狗头币
+
+    &f持仓市值 &6{1} &f浮动盈亏 {2}{3}{4}
+
+    &7持仓成本上限 {5}，风险股 {6}
+
+    &7买卖手续费各{7}%，另有价差'
+  admin-1692d59844d7: 股市资金池 {0}，销毁手续费 {1}，待核对 {2} 笔，暂停={3}
+  admin-209e46177886: 没有股市管理权限
+  admin-76dffaef00c5: 没有该笔待核对转账
+  admin-d74872fa3992: 保存中或写盘异常，请先处理文件问题
+  admin-ef85641ead1c: 核对结果只能是 applied 或 cancel
+  admin-f28e3f8ec5ac: /stock admin fund 金额，管理员本人出资；/stock admin resolve 流水ID applied|cancel
+    confirm
+  cents-d286014c8863: 请输入1至100万之间的金额，最多两位小数
+  companyPage-175cac87b718: '&7点击切换'
+  companyPage-4d7c423e3f20: 刷新报价
+  companyPage-4e73c7409777: '&e查看地图走势'
+  companyPage-b4f840891c9c: '&a卖出{0}股'
+  companyPage-e1007ee32433: 地图范围，{0}
+  companyPage-f0137147444c: 返回股市
+  companyPage-f28208806c12: '&c买入{0}股'
+  detail-943d8e8db256: '&f现价 {0}{1} &f今日 {2}{3}
+
+    &f持有 {4} 股，市值 {5}
+
+    &f成本 {6}，浮动盈亏 {7}{8}{9}
+
+    &7{10}
+
+    &7订单 {11}，盈利 {12}
+
+    &7{13}
+
+    &7行情周期 {14} 分钟
+
+    &7流动资金 {15}'
+  enable-75e0e9665b8a: 股市存档读取失败，未覆盖原文件
+  enable-9aeb5f60b9c9: '[股市] {0} 笔资金转账待管理员核对，只冻结相关账户，不会自动重复付款'
+  enable-aee8e09644e7: 股市仍在完成上一笔存档写入，请稍后重载此模块
+  enable-ee36a3b41c9e: 股市需要现有经济服务
+  execute-06054c0d1f33: '&e/stock，或 /stock deposit 金额、/stock withdraw 金额'
+  execute-7966a331eb89: /stock admin status，玩家在游戏内使用 /stock
+  execute-d5582525e5ec: 参数不正确，请使用 /stock
+  execute-d9d8afc48a7a: '&c请先登录，并确认拥有股市权限'
+  home-351ea418a1c0: '&a转入1000'
+  home-583505e5ab6f: '&f我的账户'
+  home-59b1ace427de: 转出股市钱包中的可用余额
+  home-86275a07e9f7: '&e转出100'
+  home-96c0b4458bcf: 不自动卖出持仓
+  home-a581bd1fbc54: '&a转入100'
+  home-b6f19996399c: 股市
+  home-efba702c5d0a: 从狗头币余额转入股市钱包
+  home-f6ad90be9475: '&e转出全部可用余额'
+  lambda_admin_1-f1e973529853: 已保存核对结果，没有再次调用付款接口
+  lambda_amountForm_0-3ed3aceaede7: 转出股市钱包
+  lambda_amountForm_0-72a6e1f7cbe7: 转入股市钱包
+  lambda_amountForm_0-7cbe4ba42a5e: 狗头币金额
+  lambda_amountForm_0-e0860ab689e9: 例如100或1000
+  lambda_companyPage_0-091d60819354: '&c买入'
+  lambda_companyPage_0-681a5114398a: '{0}{1}股'
+  lambda_companyPage_0-bed27dfd6e69: 查看地图走势
+  lambda_companyPage_0-d3240593c7c0: '&a卖出'
+  lambda_companyPage_0-e1007ee32433: 地图范围，{0}
+  lambda_companyPage_0-f0137147444c: 返回股市
+  lambda_home_0-0f6172ec57ef: 转出狗头币
+  lambda_home_0-3db8f0394b93: 转出全部可用余额
+  lambda_home_0-8d4682a5cf94: 转入狗头币
+  lambda_home_0-b6f19996399c: 股市
+  lambda_home_0-fd6982b94597: '&f{0}，持有{1}股
+
+    {2}{3}  {4}'
+  lambda_preview_0-73d7de727dc8: 报价已过期，请重新确认
+  lambda_preview_1-4db040ea6d5f: 扣除
+  lambda_preview_1-6a9a9fefc151: '&a已{0}{1} {2}股，{3}{4} 狗头币'
+  lambda_preview_1-a1557ec3b077: 买入
+  lambda_preview_1-f6895534788c: 到账
+  lambda_preview_1-fb28ba14091d: 卖出
+  lambda_preview_2-2cd0f3be8738: 取消
+  lambda_preview_2-68e5f4b4b143: 确认交易
+  lambda_preview_2-9397c8521569: 确认股票交易
+  lambda_save_2-1988b937ee6e: '[股市] 写盘失败，交易已暂停，未自动重试资金操作：{0}'
+  lambda_transfer_0-56a9dc87b4ea: '[股市] 经济接口异常，待核对 {0} {1}'
+  lambda_transfer_0-8da8939292bc: '&c资金操作结果不确定，已冻结股市账户，请管理员核对流水 {0}'
+  lambda_transfer_0-9925f43b0dd2: 经济接口未返回结果
+  lambda_transfer_2-31d1f01bff23: '&e转账未成功，股市余额未改变'
+  lambda_transfer_3-2592800b2e28: '已向市场出资 '
+  lambda_transfer_3-2b32091ba93e: '已转出 '
+  lambda_transfer_3-34dc80410330: '已转入 '
+  lambda_transfer_3-c6b89a21ecef: '&a{0}{1} 狗头币'
+  map-9591d595b5e1: 走势图初始化失败，背包未改变
+  preview-03c4c9976b75: '{0}{1} {2}股
+
+    成交金额 {3}
+
+    手续费 {4}
+
+    实际{5}{6} 狗头币
+
+    报价20秒有效，行情变化后需重新确认
+
+
+    {7}'
+  preview-2cd0f3be8738: 取消
+  preview-3546a2f635e1: '到账 '
+  preview-56ef1ed44251: '扣除 '
+  preview-9397c8521569: 确认股票交易
+  preview-a1557ec3b077: 买入
+  preview-b0067373f874: '&e交易明细'
+  preview-cc20ba9f8714: '&a确认交易'
+  preview-fb28ba14091d: 卖出
+  rangeLabel-67fde0079478: 最近{0}个行情点
+  save-73ad32e64824: 股市持久化
+  show-558adae0da65: '&e行情图已放入背包，请移到快捷栏查看'
+  show-bfb35ec8bb6e: '&e背包已改变，请重新打开走势图'
+  show-dbc65bb401fd: '&6{0}，行情走势图'
+  show-e6e23b37f55f: '[股市图表] {0}'
+  show-eb949f166321: '&e走势图暂不可用，股市交易不受影响'
+  show-efe923ccddb9: '&e背包需要一个空位放行情图，现有物品未改变'
+  show-f43beef3e4dd: '&7切换快捷栏收起，/stock 返回'
+  tradeReady-1b3f8a4ea934: '&e股市正在保存或暂时维护，请稍后重试'
+  transfer-c8cf27550c66: 该账户有转账待核对，请联系管理员
+  withdrawAll-5e3d7f0686bf: '&e股市钱包没有可转出的余额'
+  write-846f8ae95988: 股市保存失败

@@ -1,0 +1,318 @@
+name: DogServerCore
+version: 2.0.0
+main: cn.dogserver.core.DogServerCore
+api-version: '1.21'
+authors:
+- 大黑狗服务器
+description: '[综合核心] 大黑狗服务器自研功能、互通适配与维护模块统一入口。'
+softdepend:
+- ViaVersion
+- AuthMe
+- Residence
+- CoreProtect
+- floodgate
+- Geyser-Spigot
+- Vault
+- LuckPerms
+- PlaceholderAPI
+- MiaoMenu
+- Matrix
+- Essentials
+- EconomyShop
+- GuildPlugin
+- QuickShop-Hikari
+- DogWarzone
+- packetevents
+commands:
+  dogachievements:
+    aliases:
+    - 狗狗成就
+    description: 查看服务器永久成就与头衔
+    permission: dogachievements.use
+  dogbounty:
+    aliases:
+    - 悬赏市场
+    description: 玩家物品需求与施工悬赏
+    permission: dogbounty.use
+  dogpersonal:
+    description: 打开按权限显示的个人中心
+  dogstaff:
+    description: 打开 LuckPerms 管理员菜单
+  qqstatus:
+    description: 查看 QQ 白名单桥接状态
+    permission: qqbridge.admin
+  serverbackup:
+    description: 服务器备份管理
+    permission: dogbackup.admin
+  dgeysermenu:
+    description: 打开或管理菜单
+    aliases:
+    - dgm
+    - fluxmenu
+  dogcore:
+    description: 查看或安全重载大黑狗综合核心
+    usage: /dogcore [check|reload [模块编号|all]]
+    permission: dogservercore.use
+  achievements:
+    aliases:
+    - achievement
+    - 成就
+    description: 基岩版查看 Java 原版成就与进度
+    permission: dogservercore.advancements
+  stats:
+    description: 查看个人长期统计
+    permission: dogstats.use
+  resform:
+    description: 打开领地管理菜单
+    permission: residencebedrockform.use
+  tntlimit:
+    description: 查看或重载单区块 TNT 限制
+    usage: /tntlimit [status|reload]
+    permission: dogtntlimit.admin
+  entityclean:
+    description: 立即执行一次安全实体与掉落物清理
+    permission: dogcleaner.admin
+  trash:
+    description: 打开个人掉落物找回箱
+    permission: dogtrash.use
+  sellsafe:
+    description: 安全出售手中物品，菜单钟不可出售
+    permission: menuclockguard.sell
+  buyfly:
+    description: 购买家园限时飞行
+    usage: /buyfly [30m|2h|1d]
+    permission: dogcoinflight.buy
+  flight:
+    description: 开启或暂停已购买的飞行
+    permission: dogcoinflight.use
+  redstoneguard:
+    aliases:
+    - rsg
+    description: 查看或管理低 TPS 红石托底
+    usage: /redstoneguard [status|pause|resume|reload]
+    permission: dogredstoneguard.admin
+  tpaform:
+    description: 打开玩家互传选择菜单
+    permission: essentials.tpa
+  titles:
+    description: 打开内置称号中心
+    permission: dogtitles.use
+  title:
+    description: 打开、购买、切换或隐藏称号
+    usage: /title [menu|select|buy|use|off] [编号]
+    permission: dogtitles.use
+  titleadmin:
+    description: 管理永久限定称号与商城称号
+    usage: /titleadmin [create|createshop|grant|revoke|delete|list|reload]
+    permission: dogtitles.admin
+  daily:
+    description: 每日任务
+    permission: dogdaily.use
+  redeem:
+    description: 打开兑换码输入
+    permission: dogactivities.redeem
+  redeemadmin:
+    aliases:
+    - codeadmin
+    - dhgcode
+    description: 创建和管理兑换码
+    permission: dogactivities.admin
+  redpacket:
+    description: 发送全服狗头币红包
+    permission: dogredpacket.send
+  grab:
+    description: 抢当前红包
+    permission: dogredpacket.grab
+  warpmenu:
+    aliases:
+    - publicwarps
+    - warpui
+    description: 打开公共传送点双端菜单
+    permission: dogwarpmenu.use
+  bedrockshop:
+    description: 打开基岩版商店原生表单
+    permission: economyshop.use
+  dogskin:
+    aliases:
+    - skin
+    description: 全端皮肤同步与自助皮肤选择
+    usage: /dogskin [menu|refresh|upload|set|clear|status|reload]
+  rtp:
+    aliases:
+    - randomtp
+    description: 在世界服随机传送到安全位置
+    usage: /rtp [world|biome]
+    permission: qrtp.rtp
+  rtpas:
+    description: 管理员将指定玩家随机传送
+    usage: /rtpas <玩家> <world|biome> <值>
+    permission: qrtp.admin.rtpas
+  qrtp:
+    description: 随机传送管理
+    usage: /qrtp reload
+    permission: qrtp.admin.reload
+  guildform:
+    description: 打开基岩版工会原生表单
+    permission: guild.use
+  vein:
+    description: 打开付费连锁挖矿双端菜单
+    permission: dogfix.vein
+  resui:
+    description: 打开双端领地管理菜单
+    permission: dogfix.resui
+  restpui:
+    aliases:
+    - 领地传送
+    description: 打开双端领地快捷传送菜单
+    permission: dogfix.restpui
+  playershop:
+    aliases:
+    - pshop
+    - 箱子商店
+    description: 打开玩家箱子商店双端入口
+    permission: dogplayershop.use
+  creaturecage:
+    aliases:
+    - mobcage
+    - 生物运输笼
+    description: 购买和使用全端生物运输笼
+    usage: /creaturecage [info|buy [数量]|give <玩家> [数量]]
+    permission: dogcreaturecage.use
+  worldtravel:
+    aliases:
+    - dogtravel
+    - wtravel
+    description: 在家园服与世界服之间恢复上次位置，或返回当前世界出生点
+    usage: /worldtravel <home|world|spawn>
+    permission: dogservercore.worldtravel
+  stock:
+    aliases:
+    - dogstock
+    - gushi
+    description: 打开股市
+    permission: dogstock.use
+permissions:
+  qqbridge.admin:
+    default: op
+  qqbridge.bypass:
+    default: op
+  dogbackup.admin:
+    default: op
+  dgeysermenu.use:
+    default: true
+  dgeysermenu.admin:
+    default: op
+  dgeysermenu.reload:
+    default: op
+  dgeysermenu.open:
+    default: true
+  dgeysermenu.open.others:
+    default: op
+  dogskins.set:
+    default: true
+  dogskins.admin:
+    default: op
+  qrtp.rtp:
+    default: true
+  qrtp.bypass:
+    default: false
+  qrtp.rtp.world:
+    default: op
+  qrtp.rtp.biome:
+    default: op
+  qrtp.bypass.cooldown:
+    default: op
+  qrtp.bypass.countdown:
+    default: op
+  qrtp.bypass.safeteleport:
+    default: op
+  qrtp.admin.rtpas:
+    default: op
+  qrtp.admin.reload:
+    default: op
+  qrtp.admin.update:
+    default: op
+  dogservercore.use:
+    default: true
+  dogservercore.advancements:
+    default: true
+  dogservercore.admin:
+    default: op
+  dogservercore.permanent-block.admin-break:
+    default: op
+  dogservercore.bedrock-item.bypass:
+    default: op
+  dogstats.use:
+    default: true
+  residencebedrockform.use:
+    default: true
+  dogtntlimit.admin:
+    default: op
+  dogcleaner.admin:
+    default: op
+  dogtrash.use:
+    default: true
+  menuclockguard.sell:
+    default: true
+  dogcoinflight.buy:
+    default: true
+  dogcoinflight.use:
+    default: true
+  dogredstoneguard.admin:
+    default: op
+  dogtitles.use:
+    default: true
+  dogtitles.admin:
+    default: op
+  dogactivities.redeem:
+    default: true
+  dogactivities.admin:
+    default: op
+  dogredpacket.send:
+    default: true
+  dogredpacket.grab:
+    default: true
+  dogwarpmenu.use:
+    default: true
+  dogwarpmenu.create:
+    default: true
+  dogwarpmenu.rate:
+    default: true
+  dogwarpmenu.admin:
+    default: op
+  dogfix.vein:
+    default: true
+  dogfix.resui:
+    default: true
+  dogfix.restpui:
+    default: true
+  dogplayershop.use:
+    default: true
+    children:
+      quickshop.player: true
+  dogplayershop.bypass:
+    default: op
+  dogplayershop.admin:
+    default: op
+  dogcreaturecage.use:
+    default: true
+  dogcreaturecage.admin:
+    default: op
+  dogcreaturecage.bypass:
+    default: op
+  dogservercore.worldtravel:
+    default: true
+  dogachievements.use:
+    default: true
+  dogbounty.use:
+    default: true
+  dogbounty.admin:
+    default: op
+  dogstock.use:
+    default: true
+  dogstock.admin:
+    default: op
+  dogdaily.use:
+    default: true
+  dogdaily.admin:
+    default: op

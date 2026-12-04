@@ -1,0 +1,20 @@
+// Default plugin resources recovered byte-for-byte from the rc14 baseline JAR.
+// This module intentionally produces no production class and is not the final plugin JAR.
+tasks.register('resourceParity', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'python', 'tools/b57c_resources.py'
+    environment 'PYTHONIOENCODING', 'utf-8'
+    inputs.files rootProject.file('baseline/rc14.jar')
+    inputs.files fileTree('src/main/resources')
+    inputs.files rootProject.file('modules/platform-config/src/main/resources/dogserver-material-icons.properties')
+    outputs.file rootProject.file('migration/stage2/B15-RESOURCES.json')
+    outputs.upToDateWhen { false }
+}
+
+tasks.named('processResources') {
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('resourceParity')
+}

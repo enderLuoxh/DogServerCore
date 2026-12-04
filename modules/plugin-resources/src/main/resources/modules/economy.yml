@@ -1,0 +1,14 @@
+# [经济模块] 第二批迁移时承载飞行、红包、称号、活动等配置。
+currency-name: 狗头币
+
+# [付费飞行] 只能在家园主世界开启；离开后自动暂停计时。
+flight:
+  allowed-worlds: [home_world]
+  allowed-world-keys: [minecraft:overworld]
+  # 复用综合核心公共心跳，每秒审计一次所有在线玩家，不再单独创建高频任务。
+  audit-interval-ticks: 20
+  packages:
+    30m: {seconds: 1800, price: 300.0}
+    2h: {seconds: 7200, price: 1000.0}
+    1d: {seconds: 86400, price: 4000.0}
+  bedrock-air-mining-multiplier: 5.0

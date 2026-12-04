@@ -1,0 +1,30 @@
+# [玩家箱子商店适配] 大黑狗服务器专用规则。
+allowed-worlds:
+  - home_world
+
+# 玩家必须是脚下 Residence 领地的所有者，普通成员不能私自开店。
+require-own-residence: true
+
+# Java 与基岩玩家默认显示 5 格内的告示牌文字，超过 6 格隐藏。
+# 玩家可用 /playershop signs 或个人中心按钮切换，选择会永久保存。
+# 真实方块数据不改变，也不创建周期任务。
+java-sign-rendering:
+  enabled: true
+  excluded-worlds: []
+
+# 禁止成为玩家商品的服务器或管理物品。
+blocked-materials:
+  - CLOCK
+  - SAND
+  - RED_SAND
+  - BEDROCK
+  - BARRIER
+  - COMMAND_BLOCK
+  - CHAIN_COMMAND_BLOCK
+  - REPEATING_COMMAND_BLOCK
+  - COMMAND_BLOCK_MINECART
+  - STRUCTURE_BLOCK
+  - STRUCTURE_VOID
+  - JIGSAW
+  - DEBUG_STICK
+  - KNOWLEDGE_BOOK

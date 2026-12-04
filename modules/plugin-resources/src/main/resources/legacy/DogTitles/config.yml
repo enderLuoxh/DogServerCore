@@ -1,0 +1,135 @@
+# [称号系统] purchasable=true 为狗头币限时商城称号；permanent=true 为后台发放的永久限定称号。
+# 新增永久称号最方便的方法：后台执行 titleadmin create <英文编号> <带&颜色代码的称号>。
+titles:
+  brave:
+    display: '&c[神偷奶霸]'
+    prefix: '&c[神偷奶霸] &r'
+    price: 3000.0
+    duration-days: 30
+    purchasable: true
+    material: MILK_BUCKET
+    bedrock-icon: textures/items/bucket_milk
+    menu-order: 90
+  newcomer:
+    display: '&a[活力萌新]'
+    prefix: '&a[活力萌新] &r'
+    price: 300.0
+    duration-days: 30
+    purchasable: true
+    material: WHEAT_SEEDS
+    bedrock-icon: textures/items/seeds_wheat
+    menu-order: 10
+  miner:
+    display: '&7[勤劳矿工]'
+    prefix: '&7[勤劳矿工] &r'
+    price: 800.0
+    duration-days: 30
+    purchasable: true
+    material: IRON_PICKAXE
+    bedrock-icon: textures/items/iron_pickaxe
+    menu-order: 20
+  social:
+    display: '&d[社交达人]'
+    prefix: '&d[社交达人] &r'
+    price: 1000.0
+    duration-days: 30
+    purchasable: true
+    material: NAME_TAG
+    bedrock-icon: textures/items/name_tag
+    menu-order: 30
+  builder:
+    display: '&e[建筑大师]'
+    prefix: '&e[建筑大师] &r'
+    price: 1500.0
+    duration-days: 30
+    purchasable: true
+    material: BRICKS
+    bedrock-icon: textures/blocks/brick
+    menu-order: 40
+  explorer:
+    display: '&b[世界探索者]'
+    prefix: '&b[世界探索者] &r'
+    price: 1800.0
+    duration-days: 30
+    purchasable: true
+    material: COMPASS
+    bedrock-icon: textures/items/compass_item
+    menu-order: 50
+  redstone:
+    display: '&c[红石工程师]'
+    prefix: '&c[红石工程师] &r'
+    price: 2000.0
+    duration-days: 30
+    purchasable: true
+    material: REDSTONE
+    bedrock-icon: textures/items/redstone_dust
+    menu-order: 60
+  guild:
+    display: '&9[工会先锋]'
+    prefix: '&9[工会先锋] &r'
+    price: 2200.0
+    duration-days: 30
+    purchasable: true
+    material: SHIELD
+    bedrock-icon: textures/items/diamond_sword
+    menu-order: 70
+  technical:
+    display: '&3[生电专家]'
+    prefix: '&3[生电专家] &r'
+    price: 2500.0
+    duration-days: 30
+    purchasable: true
+    material: REPEATER
+    bedrock-icon: textures/items/repeater
+    menu-order: 80
+  rich:
+    display: '&6[人民富豪]'
+    prefix: '&6[人民富豪] &r'
+    price: 5000.0
+    duration-days: 30
+    purchasable: true
+    material: GOLD_INGOT
+    bedrock-icon: textures/items/gold_ingot
+    menu-order: 100
+  veteran:
+    display: '&5[黑狗元老]'
+    prefix: '&5[黑狗元老] &r'
+    price: 8000.0
+    duration-days: 30
+    purchasable: true
+    material: OBSIDIAN
+    bedrock-icon: textures/blocks/obsidian
+    menu-order: 110
+  tycoon:
+    display: '&6&l[狗头币大亨]'
+    prefix: '&6&l[狗头币大亨] &r'
+    price: 10000.0
+    duration-days: 30
+    purchasable: true
+    material: DIAMOND
+    bedrock-icon: textures/items/diamond
+    menu-order: 120
+  legend:
+    display: '&d&l[传奇服民]'
+    prefix: '&d&l[传奇服民] &r'
+    price: 15000.0
+    duration-days: 30
+    purchasable: true
+    material: NETHER_STAR
+    bedrock-icon: textures/items/nether_star
+    menu-order: 130
+owned: {}
+selected: {}
+# [永久称号发放凭证] 仅由后台 titleadmin grant 自动写入，请勿手动修改。
+admin-grants: {}
+
+chat:
+  owner-name: enderLuoxh
+  hide-default-rank-when-title-selected: true
+  separator: '&7: &f'
+  rank-prefixes:
+    owner: '&4[服主] &f'
+    admin: '&c[管理员] &f'
+    moderator: '&b[管理] &f'
+    vip: '&6[会员] &f'
+    default: '&7[玩家] &f'

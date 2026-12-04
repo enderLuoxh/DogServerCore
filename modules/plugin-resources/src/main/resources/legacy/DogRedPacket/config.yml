@@ -1,0 +1,17 @@
+# [狗头币红包] 红包到期后，只退回尚未领取的实际余额；已领取金额不会回滚。
+settings:
+  # [红包有效期] 单位：分钟。修改后重启插件/服务器生效，新创建的红包使用新时限。
+  expiry-minutes: 10
+  # [到期检查] 单位：秒。领取时也会立即检查，不依赖这个轮询。
+  check-interval-seconds: 10
+
+# [托管数据] 插件自动维护，请勿在服务器运行时手动修改。
+active:
+  enabled: false
+  owner: ''
+  owner-name: ''
+  remaining: 0.0
+  count: 0
+  claimed: []
+  created-at: 0
+  expires-at: 0

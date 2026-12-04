@@ -1,0 +1,31 @@
+// Landing policy and request values shared by Java/Bedrock RTP paths.
+// Only declared Paper value APIs are visible; plugin bootstrap, legacy adapters,
+// storage and scheduling implementations cannot enter this compile classpath.
+dependencies {
+    implementation project(':landing-domain')
+    compileOnly rootProject.ext.vettedPlatformDependencies
+    testImplementation rootProject.ext.vettedPlatformDependencies
+}
+
+// The test source set contains plain-main differential harnesses, not JUnit tests.
+tasks.named('test') { enabled = false }
+
+tasks.register('landingDifferential', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.heroluex.qRTP.LandingDifferentialTest'
+    args rootProject.file('baseline/rc14.jar').absolutePath
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('landingDifferential')
+
+tasks.register('verifyPolicyBoundary') {
+    doLast {
+        sourceSets.main.java.files.each { source ->
+            if (source.text =~ /(?m)^import (cn\.dogserver|com\.fluxcraft|org\.geysermc)\./) {
+                throw new GradleException("Platform implementation leaked into RTP validation: $source")
+            }
+        }
+    }
+}
+compileJava.dependsOn tasks.named('verifyPolicyBoundary')

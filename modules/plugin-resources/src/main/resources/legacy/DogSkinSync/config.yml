@@ -1,0 +1,67 @@
+# [全端皮肤同步] 大黑狗服务器专用配置。
+# 所有网络请求均在后台执行；请求失败只会保留当前/默认皮肤，不会踢出玩家。
+debug: false
+
+# 签名皮肤缓存时间。接口临时不可用时，过期缓存仍会先显示。
+cache-days: 30
+
+java:
+  enabled: true
+  profile-lookup-url: 'https://api.mojang.com/users/profiles/minecraft/%s'
+  session-profile-url: 'https://sessionserver.mojang.com/session/minecraft/profile/%s?unsigned=false'
+
+bedrock:
+  enabled: true
+  username-prefix: '.'
+  # 未指定自定义皮肤的基岩玩家优先使用 Floodgate/Geyser 的实时皮肤。
+  # 避免 Core 的旧签名缓存覆盖玩家本次登录时上传的新皮肤。
+  native-skin-priority: true
+  # 将本次基岩客户端皮肤签名后仅发送给 Java 观看者；需要 PacketEvents 和下方 MineSkin API Key。
+  # 按皮肤内容缓存；每次连接同一皮肤失败最多重试三次，间隔两分钟。
+  java-viewer-bridge: true
+  # 兼容旧配置的保留项；Core 不再向基岩玩家回放基岩原始皮肤。
+  # 基岩换肤交给客户端/Geyser，仅保留 Java 观看者的签名桥接。
+  direct-bedrock-sync: false
+  # 基岩皮肤转换为 Java 可识别的 Mojang 签名纹理。
+  geyser-skin-url: 'https://api.geysermc.org/v2/skin/%s'
+  retry-seconds: [3, 15, 45, 120]
+
+refresh:
+  join-delay-ticks: 20
+  # 进服后分阶段恢复最后一次成功皮肤，防止认证/Geyser 初始化稍晚又覆盖为默认皮肤。
+  restore-delay-ticks: [1, 20, 80]
+  hide-show-delay-ticks: 3
+
+network:
+  io-threads: 2
+  max-concurrent-requests: 2
+  # 等待中的皮肤网络任务上限；满载时保留现有皮肤并稍后重试，不无限占用内存。
+  queue-capacity: 64
+  connect-timeout-seconds: 5
+  request-timeout-seconds: 8
+  proxy:
+    host: ''
+    port: 0
+
+# 内嵌皮肤上传网站：随服务器启动/关闭，无需 PHP、Nginx 或额外网站程序。
+# NAT 只需要映射这里的一个 TCP 端口。不要与 Geyser 的 UDP 端口混用。
+upload:
+  enabled: true
+  bind-address: '0.0.0.0'
+  port: 8765
+  # 保留本机/NAT 目标地址。player-url 非空时，这一项不会发给玩家。
+  public-url: 'http://127.0.0.1:8765'
+  # 发给玩家并写入 Java 皮肤纹理档案的外网地址；不影响本地监听和 NAT 转发。
+  player-url: 'http://43.249.195.77:8765'
+  ticket-minutes: 10
+  # 防止单个玩家连续创建任务刷 MineSkin 接口。
+  ticket-cooldown-seconds: 60
+  max-file-kb: 128
+  mineskin:
+    # 在 https://account.mineskin.org/keys 创建，只保存在服务端，绝不能发给玩家。
+    api-key: ''
+    queue-url: 'https://api.mineskin.org/v2/queue'
+    visibility: 'unlisted'
+    user-agent: 'DogServerCore-SkinUpload/1.0'
+    poll-seconds: 2
+    max-wait-seconds: 90

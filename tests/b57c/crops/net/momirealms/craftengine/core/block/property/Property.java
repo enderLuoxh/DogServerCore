@@ -1,0 +1,1 @@
+package net.momirealms.craftengine.core.block.property;public record Property(String name){}

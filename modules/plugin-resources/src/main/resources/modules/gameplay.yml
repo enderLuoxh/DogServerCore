@@ -1,0 +1,77 @@
+# [游戏规则] 现有和以后加载的世界统一开启死亡不掉落。
+keep-inventory-all-worlds: true
+
+# [主世界边界] 与战域/小游戏地图隔离。size 是完整直径：
+# home_world = ±20000，survival_world = ±40000。
+world-borders:
+  enabled: true
+  worlds:
+    home_world:
+      enabled: true
+      center-x: 0.0
+      center-z: 0.0
+      size: 40000.0
+      warning-distance: 128
+      warning-time: 15
+    survival_world:
+      enabled: true
+      center-x: 0.0
+      center-z: 0.0
+      size: 80000.0
+      warning-distance: 128
+      warning-time: 15
+
+# [生物运输笼] 使用原版铁栏杆，无需客户端模组或资源包。
+# 空笼可堆叠；装有生物的笼子使用服务端一次性编号防复制。
+creature-transport:
+  price: 200.0
+  max-buy-amount: 16
+  # 家园服与世界服都允许抓取；领地权限由核心在捕获位置单独校验。
+  capture-worlds: [survival_world, survival_world_nether, home_world]
+  # 释放不再限定地图名：家园、世界及其它非战域世界均可使用。
+  # 战域大厅与各子玩法世界由 DogWarzone 世界归属接口统一拦截。
+  release-worlds: []
+  # 未圈地位置允许释放；别人领地仍按 Residence build 权限拒绝。
+  require-residence-on-release: false
+  owner-only-release: true
+  reject-plugin-entities: true
+  max-snapshot-characters: 98304
+  allowed-entity-types:
+    - ALLAY
+    - ARMADILLO
+    - AXOLOTL
+    - BEE
+    - CAMEL
+    - CAT
+    - CHICKEN
+    - COD
+    - COW
+    - DONKEY
+    - DOLPHIN
+    - FOX
+    - FROG
+    - GOAT
+    - HAPPY_GHAST
+    - HORSE
+    - LLAMA
+    - MOOSHROOM
+    - MULE
+    - NAUTILUS
+    - OCELOT
+    - PANDA
+    - PARROT
+    - PIG
+    - PUFFERFISH
+    - POLAR_BEAR
+    - RABBIT
+    - SALMON
+    - SHEEP
+    - SNIFFER
+    - SNOW_GOLEM
+    - SQUID
+    - GLOW_SQUID
+    - STRIDER
+    - TADPOLE
+    - TROPICAL_FISH
+    - TURTLE
+    - WOLF

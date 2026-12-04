@@ -1,0 +1,2 @@
+package net.momirealms.craftengine.bukkit.api;import java.util.*;import org.bukkit.block.Block;import net.momirealms.craftengine.core.block.ImmutableBlockState;
+public final class CraftEngineBlocks{public static final Map<Block,ImmutableBlockState> STATES=new HashMap<>();public static boolean isCustomBlock(Block b){return STATES.containsKey(b);}public static ImmutableBlockState getCustomBlockState(Block b){return STATES.get(b);}}

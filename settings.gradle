@@ -1,0 +1,38 @@
+rootProject.name = 'DogServerCore-source-migration'
+include 'market-domain', 'daily-domain', 'domain-verification'
+['market-domain','daily-domain','domain-verification'].each { project(":$it").projectDir = file("modules/$it") }
+
+include 'backup-file-policy'
+project(':backup-file-policy').projectDir = file('modules/backup-file-policy')
+
+include 'stock-domain'
+project(':stock-domain').projectDir = file('modules/stock-domain')
+
+include 'pure-support'
+project(':pure-support').projectDir = file('modules/pure-support')
+
+include 'platform-config'
+include 'plugin-resources'
+project(':plugin-resources').projectDir = file('modules/plugin-resources')
+project(':platform-config').projectDir = file('modules/platform-config')
+
+include 'plugin-runtime'
+project(':plugin-runtime').projectDir = file('modules/plugin-runtime')
+
+include 'qrtp-validation'
+project(':qrtp-validation').projectDir = file('modules/qrtp-validation')
+
+include 'menu-domain'
+project(':menu-domain').projectDir = file('modules/menu-domain')
+
+include 'landing-domain'
+project(':landing-domain').projectDir = file('modules/landing-domain')
+
+include 'stock-java-view'
+project(':stock-java-view').projectDir = file('modules/stock-java-view')
+
+include 'stock-bedrock-view'
+project(':stock-bedrock-view').projectDir = file('modules/stock-bedrock-view')
+
+include 'statistics-domain'
+project(':statistics-domain').projectDir = file('modules/statistics-domain')

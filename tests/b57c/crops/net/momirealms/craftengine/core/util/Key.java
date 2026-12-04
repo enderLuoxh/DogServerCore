@@ -1,0 +1,1 @@
+package net.momirealms.craftengine.core.util;public record Key(String namespace,String value){}

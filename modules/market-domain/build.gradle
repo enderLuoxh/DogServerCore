@@ -1,0 +1,3 @@
+// Compatibility project: canonical Market source is owned by stock-domain; never compile it twice.
+sourceSets.main.java.setSrcDirs([])
+dependencies { api project(':stock-domain') }

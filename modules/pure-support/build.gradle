@@ -1,0 +1,59 @@
+// Pure-JDK classes recovered from rc14 via CFR: PriceCurve, BountyPayouts, TransactionWindow.
+// The regression loads the untouched rc14 baseline classes through an isolated loader and
+// compares signatures, state and observable behavior with this build.
+tasks.register('pureSupportRegression', JavaExec) {
+    dependsOn testClasses
+    executable = 'D:/Java/25/bin/java.exe'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.pure.PureSupportDifferentialTest'
+    args = [
+        file("$rootDir/baseline/rc14.jar").absolutePath,
+        sourceSets.main.output.classesDirs.singleFile.absolutePath
+    ]
+}
+check.dependsOn pureSupportRegression
+
+// MatrixSessionQueue scheduling retry/cancel/close scenarios, compared event-by-event
+// against the untouched rc14 class loaded in a separate class loader.
+tasks.register('matrixSessionQueueRegression', JavaExec) {
+    dependsOn testClasses
+    executable = 'D:/Java/25/bin/java.exe'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.pure.MatrixSessionQueueDifferentialTest'
+    args = [
+        file("$rootDir/baseline/rc14.jar").absolutePath,
+        sourceSets.main.output.classesDirs.singleFile.absolutePath
+    ]
+}
+check.dependsOn matrixSessionQueueRegression
+
+// CoreModule default reload plus QQ-gateway log classification / outage arithmetic.
+// The gateway helpers are pure JDK; no network, binding or credential code is loaded.
+tasks.register('gatewayRegression', JavaExec) {
+    dependsOn testClasses
+    executable = 'D:/Java/25/bin/java.exe'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.pure.GatewayDifferentialTest'
+    args = [
+        file("$rootDir/baseline/rc14.jar").absolutePath,
+        sourceSets.main.output.classesDirs.singleFile.absolutePath
+    ]
+}
+check.dependsOn gatewayRegression
+
+// Skin upload payload/server: in-process loopback HTTP only (127.0.0.1, ephemeral port).
+// The upload handler is a test stub; nothing is sent to MineSkin or any external service.
+tasks.register('skinUploadRegression', JavaExec) {
+    dependsOn testClasses
+    executable = 'D:/Java/25/bin/java.exe'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.skins.SkinUploadDifferentialTest'
+    args = [
+        file("$rootDir/baseline/rc14.jar").absolutePath,
+        sourceSets.main.output.classesDirs.singleFile.absolutePath
+    ]
+}
+check.dependsOn skinUploadRegression
+
+// This project uses the executable regression above; no unconfigured JUnit task.
+tasks.named('test') { enabled = false }

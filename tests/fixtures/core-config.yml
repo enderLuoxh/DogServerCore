@@ -1,0 +1,79 @@
+logging:
+  quiet-startup-console: false
+  quiet-runtime-console: false
+modules:
+  qq-bridge: false
+  bedrock-advancements: false
+  creature-transport: false
+  world-rules: false
+  stats: false
+  residence-placement-guard: false
+  residence-form-bridge: false
+  selective-audit: false
+  shop-language: true
+  shop-buyback-pricing: false
+  tnt-limiter: false
+  command-safety: false
+  bedrock-observation: false
+  permanent-block-exploit-guard: false
+  bedrock-item-guard: false
+  online-weapon-enchant-guard: false
+  trash-recovery: false
+  entity-cleaner: false
+  menu-clock: true
+  paid-flight: false
+  redstone-guard: false
+  tpa: false
+  titles: false
+  activities: true
+  red-packet: false
+  warp-menu: false
+  bedrock-shop-form: false
+  bedrock-guild-form: false
+  skin-sync: false
+  random-teleport: false
+  survival-features: false
+  player-shop-bridge: false
+  world-travel: false
+  stock-market: true
+  daily-tasks: true
+  bounty-market: true
+  menu: true
+  backup: true
+  matrix-compatibility: true
+  bedrock-auth: false
+  dog-achievements: false
+  staff-menu: false
+menu:
+  settings:
+    open-menu-sound:
+      enabled: false
+    proxy-type: none
+    craftengine:
+      enabled: false
+    default-menu: main
+  menu-item:
+    enabled: true
+stock-market:
+  capital-limit-cents: 50000000
+  risk-limit-cents: 10000000
+  fee-bps: 50
+  bar-seconds: 600
+daily-tasks:
+  survival-worlds:
+  - home_world
+  - survival_world
+  - survival_world_nether
+  - survival_world_the_end
+backup:
+  format: zip
+  compression-level: 5
+  luckperms:
+    enabled: false
+    wait-seconds: 30
+  backup-folder: __RUNTIME__\test-backups
+  inventory-backup-folder: __RUNTIME__\inventory-history
+  server-log-folder: __RUNTIME__\logs
+migration:
+  auto-import: false
+  keep-source-files: true

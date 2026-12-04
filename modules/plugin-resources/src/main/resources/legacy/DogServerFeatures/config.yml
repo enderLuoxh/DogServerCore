@@ -1,0 +1,9 @@
+# [生存功能] 大黑狗服务器
+vein-mining:
+  monthly-price: 200.0
+  duration-days: 30
+  max-blocks: 64
+  # 开启服务后直接触发，不要求潜行；玩家可随时在 /vein 中关闭。
+  require-sneaking: false
+  default-enabled-after-purchase: true
+players: {}

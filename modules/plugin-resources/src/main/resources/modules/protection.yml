@@ -1,0 +1,74 @@
+# [保护模块] 后续的 TNT 限流、红石托底、菜单钟保护会统一迁移到这里。
+residence-placement-guard:
+  allow-build-as-place-fallback: true
+
+# [基岩物品保护] 普通玩家背包、快捷栏、副手与鼠标光标均不能保留基岩物品。
+# 即时事件拦截后再接入 DogCore 公共周期调度器兜底，不创建独立计时器。
+bedrock-item-guard:
+  bypass-permission: dogservercore.bedrock-item.bypass
+  audit-interval-ticks: 100
+  notify-player: true
+  notice-cooldown-seconds: 10
+  log-removals: true
+
+# 仅轮流检查在线玩家身上的普通原版武器；不递归容器，不扫描区块或离线文件。
+# 数据包通过附加数据/自定义模型标记的特殊武器不在此轻量检查范围内。
+online-weapon-enchant-guard:
+  players-per-second: 8
+
+# [高风险机器保护]
+# Paper 的破基岩/末地门与刷沙开关是全局开关；DogCore 按世界和方块种类重新收紧。
+# 只有世界服主世界、下界和末地开放，其他地图（家园、战域和小游戏）全部禁止。
+permanent-block-exploit-guard:
+  # 检查活塞周围永久方块，防止在非许可世界借底层全局开关越界利用。
+  piston-scan-radius: 3
+  # 被拦截的红石钟会反复触发同一活塞；短时缓存阳性扫描结果，避免每次重扫 343 个方块。
+  piston-scan-cache-millis: 2000
+  # 普通活塞附近没有永久方块时只缓存 5 tick；方块放置和传送门生成会立即使附近缓存失效。
+  empty-piston-scan-cache-millis: 250
+  # 许可世界不由 DogCore 取消或限速重力方块传送；由 Paper 的
+  # unsupported-settings.allow-unsafe-end-portal-teleportation 统一控制。
+  # 非许可世界若仍被特殊时序破坏，自动恢复原方块。
+  restore-removed-protected-blocks: true
+  log-actions: false
+  # 同一坐标首次立即记录；持续触发的红石钟最多每5分钟重复记录一次，避免控制台刷屏。
+  audit-cooldown-seconds: 300
+  # Prevents held mouse buttons from filling player chat with the same denial.
+  player-notice-cooldown-millis: 3000
+  worlds:
+    survival_world:
+      # 世界服主世界允许破基岩、末地传送门本体和门框。
+      allowed-break-materials: [BEDROCK, END_PORTAL, END_PORTAL_FRAME]
+      allow-sand-duping: true
+    survival_world_nether:
+      # 下界只开放破基岩，不开放刷沙或破传送门。
+      allowed-break-materials: [BEDROCK]
+      allow-sand-duping: true
+    # 本地测试服 Multiverse 当前登记的实际末地名。
+    survival_world_the_end:
+      allowed-break-materials: [BEDROCK, END_PORTAL, END_PORTAL_FRAME]
+      allow-sand-duping: true
+
+# [TNT区块限流] 限制每个区块同时存在的已点燃 TNT。
+tnt-limiter:
+  max-active-tnt-per-chunk: 16
+  enabled-worlds: []
+  cancel-excess-spawns: true
+  trim-on-chunk-load: true
+  log-cooldown-seconds: 10
+  notify-nearby-admins: true
+
+# [红石托底] TPS 低于阈值持续两分钟后暂停红石十分钟。
+redstone-guard:
+  tps-threshold: 12.0
+  low-tps-seconds: 120
+  pause-minutes: 10
+  check-interval-ticks: 20
+  freeze-redstone-current: true
+  pause-pistons: true
+  pause-dispensers-and-droppers: true
+  pause-hoppers: true
+  pause-crafters: true
+  pause-note-blocks: true
+  pause-redstone-tnt: true
+  broadcast: true

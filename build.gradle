@@ -1,0 +1,237 @@
+// Source-only modular build. rc14 is a verification fixture, never a compiler or assembly input.
+plugins { id 'base' }
+layout.buildDirectory = layout.projectDirectory.dir('build-gradle')
+allprojects {
+    group = 'cn.dogserver'
+    version = '2.0.0'
+    repositories { } // Four regression programs and both domains require only the JDK.
+}
+subprojects {
+    apply plugin: 'java-library'
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = 25
+        options.fork = true
+        options.forkOptions.executable = 'D:/Java/25/bin/javac.exe'
+        options.incremental = false
+    }
+    tasks.withType(Jar).configureEach {
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+}
+tasks.register('stage1Check') {
+    dependsOn ':market-domain:build', ':daily-domain:build', ':domain-verification:domainRegression', ':backup-file-policy:build', ':stock-domain:build', ':pure-support:build', ':platform-config:build', ':plugin-resources:build', ':qrtp-validation:build'
+}
+
+// Official Paper runtime jars are the only external compile input in this stage. Their exact
+// SHA-256 values are pinned here; the boundary task fails on any other jar or any byte change.
+def vettedPlatformJars = [
+        'runtime/libraries/io/papermc/paper/paper-api/26.3.build.271-stable/paper-api-26.3.build.271-stable.jar': '36547ef4c5b2e4d942d92a1cf70ff08ef50713ac3d235f7f51aeb5a0c4d1395b',
+        'runtime/libraries/org/jetbrains/annotations/26.1.0/annotations-26.1.0.jar': 'ebc7aec252ed0c7d2d04c039d7f00e69f7b86b1f493c741d67b3ef31b986b054',
+        'runtime/libraries/org/yaml/snakeyaml/2.2/snakeyaml-2.2.jar': '1467931448a0817696ae2805b7b8b20bfb082652bf9c4efaed528930dc49389b',
+        'runtime/libraries/net/kyori/adventure-api/5.2.0/adventure-api-5.2.0.jar': '7e52fe7190be3e87b3b3f71712cfa12315fcd27109f302a7b440c12f01fae827',
+        'runtime/libraries/net/kyori/adventure-key/5.2.0/adventure-key-5.2.0.jar': '0184d173200e2eef8fbc791f622d1d58fd459f8930c616b5a4fe79e83eda6c55',
+        'runtime/libraries/net/kyori/adventure-text-logger-slf4j/5.2.0/adventure-text-logger-slf4j-5.2.0.jar': 'ae79b7f3846c5d973b37c7eec03190bd44e182918d1346e7705c5991a1b5dfb3',
+        'runtime/libraries/net/kyori/adventure-text-minimessage/5.2.0/adventure-text-minimessage-5.2.0.jar': 'e1871aba1511dbe49cff211c10f85682886014161e5d629318aa69583c31a2c0',
+        'runtime/libraries/net/kyori/adventure-text-serializer-ansi/5.2.0/adventure-text-serializer-ansi-5.2.0.jar': '9229d090832e288018f3df69027602dcda253118358585dc2728f84597e9ca9d',
+        'runtime/libraries/net/kyori/adventure-text-serializer-commons/5.2.0/adventure-text-serializer-commons-5.2.0.jar': '64b3e45d93aa57f4da9b257d16c8f2172612d9e3312b061f4892fd426922d2c3',
+        'runtime/libraries/net/kyori/adventure-text-serializer-gson/5.2.0/adventure-text-serializer-gson-5.2.0.jar': '5b2ad1c8a65e7fa0811279b51a45d5fc574b6a6354097b545e4fdb5b68aaed73',
+        'runtime/libraries/net/kyori/adventure-text-serializer-json/5.2.0/adventure-text-serializer-json-5.2.0.jar': 'adb5410006175b9aa6343bfadd0bd11c4a6955ee2abc1a58abe2a3fa6cbd9ab5',
+        'runtime/libraries/net/kyori/adventure-text-serializer-legacy/5.2.0/adventure-text-serializer-legacy-5.2.0.jar': '1231a0de417de66c59e2f2a3892ecca6b8d48621df6f1d9a2f81b01f57e328b7',
+        'runtime/libraries/net/kyori/adventure-text-serializer-plain/5.2.0/adventure-text-serializer-plain-5.2.0.jar': 'f6424cc038a631b79cc4b74b6b353d5d007c99b38f9be482e0c2448a00eecd21',
+        'runtime/libraries/net/kyori/ansi/1.1.1/ansi-1.1.1.jar': 'b6c569e1a0925b9eeb349e12db35e2237556107e3336657e0b2ebde261d8afd7',
+        'runtime/libraries/net/kyori/option/1.1.0/option-1.1.0.jar': '97b69b4b17dfe02217c9131ad342564cbc9aebd04c75eb689639b5f78fd4b11c',
+        'runtime/libraries/com/google/guava/guava/33.6.0-jre/guava-33.6.0-jre.jar': 'dc573e1fca4fd5454f4a5fd3d7da2df03002876a4175bafc14a95980dd7713b3',
+        'runtime/libraries/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3.jar': 'cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb',
+        'runtime/libraries/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar': 'b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99',
+        'runtime/libraries/net/md-5/bungeecord-chat/1.21-R0.2-deprecated+build.21/bungeecord-chat-1.21-R0.2-deprecated+build.21.jar': 'ce930b3ee048520a0ab538eb8d1627b301367fc1b300837235387aded6d89ba1'
+]
+
+// Enforce the independent source-only stage, not a Gradle facade over the legacy packager.
+ext.vettedPlatformDependencies = files(vettedPlatformJars.keySet().collect { rootProject.file(it) })
+
+tasks.register('verifyStage1Boundary') {
+    dependsOn ':market-domain:compileJava', ':daily-domain:compileJava', ':domain-verification:compileJava', ':backup-file-policy:compileJava', ':stock-domain:compileJava', ':pure-support:compileJava', ':platform-config:compileJava'
+    doLast {
+        def report = [:]
+        subprojects.each { p ->
+            def cp = p.configurations.compileClasspath.files
+            if (p.name == 'plugin-runtime') {
+                def lock = new groovy.json.JsonSlurper().parse(rootProject.file('migration/stage2/B16/runtime-dependencies.json'))
+                def external = cp.findAll { !it.toPath().normalize().startsWith(rootProject.file('modules').toPath().normalize()) }
+                if (external.collect { rootProject.relativePath(it).replace('\\', '/') }.toSet() != lock.keySet().toSet()) throw new GradleException('Unexpected runtime compile dependency')
+                external.each { f ->
+                    def rel = rootProject.relativePath(f).replace('\\', '/')
+                    def sha = java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
+                    if (sha != lock[rel].sha256) throw new GradleException("Runtime API changed: $rel")
+                }
+            } else if (p.name == 'stock-bedrock-view') {
+                def apis = new groovy.json.JsonSlurper().parse(rootProject.file('migration/stage2/B51C/platform-api-lock.json'))
+                def allowed = vettedPlatformJars + apis
+                def external = cp.findAll { !it.toPath().normalize().startsWith(rootProject.file('modules').toPath().normalize()) }
+                if ((cp - external) != project(':stock-domain').sourceSets.main.output.classesDirs.files) throw new GradleException('Bedrock view project dependency leaked')
+                if (external.collect { rootProject.relativePath(it).replace('\\','/') }.toSet()!=allowed.keySet().toSet()) throw new GradleException('Bedrock API set differs')
+                external.each { f ->
+                    def rel=rootProject.relativePath(f).replace('\\','/')
+                    if (java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()!=allowed[rel]) throw new GradleException("Bedrock API hash differs: $rel")
+                }
+            } else if (p.name in ['platform-config','qrtp-validation','stock-java-view']) {
+                def externalCp = cp.findAll { !it.toPath().normalize().startsWith(rootProject.file('modules').toPath().normalize()) }
+                def seen = externalCp.collect { rootProject.relativePath(it).replace('\\', '/') }.sort()
+                def projectCp = cp - externalCp
+                if (p.name == 'qrtp-validation' && projectCp != project(':landing-domain').sourceSets.main.output.classesDirs.files) throw new GradleException('Unexpected landing adapter project dependency')
+                if (p.name == 'stock-java-view' && projectCp != project(':stock-domain').sourceSets.main.output.classesDirs.files) throw new GradleException('Unexpected Java stock view project dependency')
+                if (p.name == 'platform-config' && !projectCp.empty) throw new GradleException('Unexpected configuration project dependency')
+                if (seen != vettedPlatformJars.keySet().sort()) throw new GradleException("Platform compile classpath differs from the vetted Paper set")
+                externalCp.each { f ->
+                    def rel = rootProject.relativePath(f).replace('\\', '/')
+                    def actual = java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
+                    if (actual != vettedPlatformJars[rel]) throw new GradleException("Paper dependency hash changed: $rel")
+                }
+            } else if (!(p.name in ['domain-verification','market-domain']) && !cp.empty) {
+                throw new GradleException("Domain dependency leaked: ${p.path}")
+            }
+            cp.each { f ->
+                if (!f.toPath().normalize().startsWith(rootProject.file('modules').toPath().normalize())) {
+                    if (!(p.name in ['platform-config','plugin-runtime','qrtp-validation','stock-java-view', 'stock-bedrock-view'])) throw new GradleException("Non-source dependency: $f")
+                }
+            }
+            report[p.name] = [sources: p.sourceSets.main.java.files.collect { rootProject.relativePath(it) }.sort(), compileClasspath: cp.collect { rootProject.relativePath(it) }.sort()]
+        }
+        def output = rootProject.file('migration/gradle-source-boundary.json')
+        output.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(report))
+    }
+}
+stage1Check.dependsOn verifyStage1Boundary
+
+// The standard Gradle build/check entry points execute this stage's real regressions.
+tasks.named('check') { dependsOn tasks.named('stage1Check') }
+tasks.named('assemble') { dependsOn ':market-domain:jar', ':daily-domain:jar', ':stock-domain:jar', ':backup-file-policy:jar', ':pure-support:jar', ':platform-config:jar' }
+
+// The distribution consists only of explicit production source outputs and the
+// exact official Zip4j 2.11.4 dependency (118/118 embedded rc14 classes match).
+configurations { embeddedLibraries }
+repositories {
+    maven {
+        url = uri('deps/maven')
+        content { includeModule 'net.lingala.zip4j', 'zip4j' }
+    }
+}
+dependencies { embeddedLibraries 'net.lingala.zip4j:zip4j:2.11.4' }
+
+def productionModules = ['stock-domain', 'daily-domain', 'pure-support',
+                         'platform-config', 'backup-file-policy',
+                         'plugin-runtime', 'plugin-resources', 'qrtp-validation', 'menu-domain', 'landing-domain', 'stock-java-view', 'stock-bedrock-view', 'statistics-domain']
+tasks.register('verifyEmbeddedLibraries') {
+    doLast {
+        def deps = configurations.embeddedLibraries.files
+        if (deps.size() != 1) throw new GradleException('Unexpected embedded dependencies')
+        deps.each { f ->
+            def digest = java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
+            if (digest != 'db879fbf398921f05e0760c8ec128e88ad493e72da0330889599c1012b20e668') throw new GradleException('Zip4j differs from verified official 2.11.4')
+        }
+    }
+}
+tasks.register('dogServerCoreJar', Jar) {
+    dependsOn tasks.named('verifyEmbeddedLibraries')
+    archiveFileName = "DogServerCore-${project.version}.jar"
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    productionModules.each { name ->
+        dependsOn ":${name}:classes"
+        from project(":${name}").sourceSets.main.output
+    }
+    from({ configurations.embeddedLibraries.collect { zipTree(it) } }) {
+        include 'net/lingala/**'
+        include 'META-INF/maven/net.lingala.zip4j/**'
+    }
+    from('modules/plugin-runtime/THIRD-PARTY') { into 'META-INF/licenses' }
+    manifest { attributes 'Implementation-Title': 'DogServerCore', 'Implementation-Version': project.version.toString() }
+}
+tasks.named('assemble') { dependsOn tasks.named('dogServerCoreJar') }
+
+// rc14 is read only by this verification task, after source-only assembly.
+tasks.register('sourceContract', Exec) {
+    dependsOn tasks.named('dogServerCoreJar')
+    workingDir rootProject.projectDir
+    commandLine 'python', 'tools/verify_source_jar.py', '--candidate', 'references/B51C-pure.jar', '--report', 'migration/stage2/B55C/pure-parity.json'
+    environment 'PYTHONIOENCODING', 'utf-8'
+}
+tasks.named('check') { dependsOn tasks.named('sourceContract') }
+
+// The real CLI must reject unknown class/metadata/API deltas, including in allowed classes.
+tasks.register('sourceContractNegative', Exec) {
+    dependsOn tasks.named('dogServerCoreJar')
+    workingDir rootProject.projectDir
+    commandLine 'python', 'tools/b57c_locked_gate.py', '--negative'
+    environment 'PYTHONIOENCODING', 'utf-8'
+}
+tasks.named('check') { dependsOn tasks.named('sourceContractNegative') }
+tasks.register('bedrockBoundaryNegative', Exec) {
+    dependsOn tasks.named('dogServerCoreJar'), tasks.named('verifyStage1Boundary')
+    workingDir rootProject.projectDir
+    commandLine 'python', 'tools/b55c_pure_boundary.py'
+    environment 'PYTHONIOENCODING', 'utf-8'
+}
+tasks.named('check') { dependsOn tasks.named('bedrockBoundaryNegative') }
+
+tasks.register('combinedContract', Exec) {
+    dependsOn tasks.named('dogServerCoreJar')
+    workingDir rootProject.projectDir
+    commandLine 'python', 'tools/b57c_locked_gate.py', '--b52'
+    environment 'PYTHONIOENCODING', 'utf-8'
+}
+tasks.named('check') { dependsOn tasks.named('combinedContract') }
+
+tasks.register('statisticsBoundary', Exec) {
+    dependsOn tasks.named('dogServerCoreJar'), tasks.named('verifyStage1Boundary')
+    workingDir rootProject.projectDir
+    commandLine 'python', 'tools/b55c_boundary_package.py'
+    environment 'PYTHONIOENCODING', 'utf-8'
+}
+tasks.register('statisticsEntryDifferential', Exec) {
+    dependsOn tasks.named('dogServerCoreJar')
+    workingDir rootProject.projectDir
+    commandLine 'python', 'tools/b55c_entry_differential.py'
+    environment 'PYTHONIOENCODING', 'utf-8'
+}
+tasks.register('statisticsCombinedContract', Exec) {
+    dependsOn tasks.named('dogServerCoreJar')
+    workingDir rootProject.projectDir
+    commandLine 'python', 'tools/b57c_locked_gate.py'
+    environment 'PYTHONIOENCODING', 'utf-8'
+}
+tasks.named('check') { dependsOn tasks.named('statisticsBoundary'), tasks.named('statisticsEntryDifferential'), tasks.named('statisticsCombinedContract') }
+
+tasks.register('languageAcceptance', Exec) {
+ dependsOn dogServerCoreJar
+ workingDir rootProject.projectDir
+ commandLine 'python','tools/b57c_language_check.py'
+ environment 'PYTHONIOENCODING','utf-8'
+}
+check.dependsOn languageAcceptance
+
+tasks.register('b57cContract',Exec) {
+ dependsOn dogServerCoreJar
+ workingDir rootProject.projectDir
+ commandLine 'python','tools/verify_b57c_jar.py'
+ environment 'PYTHONIOENCODING','utf-8'
+}
+tasks.register('b57cContractNegative',Exec) {
+ dependsOn dogServerCoreJar
+ workingDir rootProject.projectDir
+ commandLine 'python','tools/b57c_contract_negative.py'
+ environment 'PYTHONIOENCODING','utf-8'
+}
+check.dependsOn b57cContract,b57cContractNegative
+
+tasks.register('cropManifestAcceptance',Exec) {
+ dependsOn dogServerCoreJar
+ workingDir rootProject.projectDir
+ commandLine 'python','tools/b57c_crop_check.py'
+ environment 'PYTHONIOENCODING','utf-8'
+}
+check.dependsOn cropManifestAcceptance

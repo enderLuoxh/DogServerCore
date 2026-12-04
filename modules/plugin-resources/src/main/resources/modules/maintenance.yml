@@ -1,0 +1,31 @@
+# [维护模块] 异步保存、日志清理和维护任务将在确认迁移后接入。
+enabled: true
+
+# [实体清理] 普通清理清掉落物和允许清理的无名敌对生物；压力清理仅在 TPS 低于阈值时清理未命名活体。
+# 玩家、村民、流浪商人、驯服/持久/拴住生物、载具、盔甲架和命名实体默认保留。
+entity-cleaner:
+  interval-seconds: 600
+  warning-seconds: [60, 10]
+  clean-dropped-items: true
+  clean-experience-orbs: true
+  # TPS 低于阈值时紧急清理未命名活体；命名实体、村民、驯服生物等始终保留。
+  pressure-enabled: true
+  pressure-tps-threshold: 15.0
+  # 连续低 TPS 三次（每 5 秒检查）才触发，触发后至少冷却 5 分钟。
+  pressure-consecutive-checks: 3
+  pressure-cooldown-seconds: 300
+  clean-unnamed-monsters: true
+  clean-unnamed-zombie-horses: true
+  # 26.2 起僵尸马会自然生成；家园建筑世界禁用其自然生成，命令/插件/刷怪蛋不受影响。
+  block-natural-zombie-horse-spawns-worlds: [home_world]
+  # 仅在命名活体真正死亡、被插件移除或异常消失时记录原因；正常区块卸载不记录。
+  audit-named-living-removals: true
+  # 悦灵不做额外保护；未命名悦灵按压力清理规则处理，命名悦灵仍受命名实体保护。
+  protect-allays: false
+
+# [掉落物找回] 实体清理归档的物品可用 /trash 取回。
+# 玩家主动丢弃但在清理前自行捡回的物品不会进入这里。
+trash-recovery:
+  retention-hours: 1
+  max-stacks-per-player: 54
+  purge-interval-minutes: 10

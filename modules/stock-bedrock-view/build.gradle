@@ -1,0 +1,20 @@
+def apis = new groovy.json.JsonSlurper().parse(rootProject.file('migration/stage2/B51C/platform-api-lock.json'))
+dependencies {
+    implementation project(':stock-domain')
+    compileOnly rootProject.ext.vettedPlatformDependencies
+    compileOnly files(apis.keySet().collect { rootProject.file(it) })
+}
+tasks.register('viewBoundary') {
+    doLast {
+        sourceSets.main.java.files.each { f ->
+            f.eachLine { line ->
+                if (line.startsWith('import ') && !(line == 'import cn.dogserver.stock.StockHomeView;' || line.startsWith('import java.') || line == 'import org.bukkit.entity.Player;' || line.startsWith('import org.geysermc.cumulus.') || line.startsWith('import org.geysermc.floodgate.api.'))) throw new GradleException("Unexpected Bedrock import: $line")
+            }
+            if (f.text =~ /cn\.dogserver\.(core|stock\.JavaStockHomeInventory)|com\.fluxcraft/) throw new GradleException("Bedrock view implementation leak: $f")
+        }
+        apis.each { rel,h ->
+            if (java.security.MessageDigest.getInstance('SHA-256').digest(rootProject.file(rel).bytes).encodeHex().toString()!=h) throw new GradleException("Bedrock API changed: $rel")
+        }
+    }
+}
+compileJava.dependsOn viewBoundary

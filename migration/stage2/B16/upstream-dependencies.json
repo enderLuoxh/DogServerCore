@@ -1,0 +1,23 @@
+{
+  "qrtp": {
+    "status": "unresolved",
+    "reason": "HTTPError: HTTP Error 404: Not Found"
+  },
+  "zip4j": {
+    "url": "https://repo.maven.apache.org/maven2/net/lingala/zip4j/zip4j/2.11.5/zip4j-2.11.5.jar",
+    "version": "2.11.5",
+    "sha256": "fee9a941f286166d4a19719d818f20e9f3addb3cbd7291c08b67f0e0ce75a9fd",
+    "baseline_class_entries": 118,
+    "byte_identical_entries": 117,
+    "not_identical": [
+      "net/lingala/zip4j/headers/HeaderReader.class"
+    ],
+    "all_baseline_classes_match": false,
+    "licenses": [
+      {
+        "name": "Apache License, Version 2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+      }
+    ]
+  }
+}

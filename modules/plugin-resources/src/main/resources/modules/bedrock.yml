@@ -1,0 +1,4 @@
+# [基岩互通] 表单、经验同步、商店桥接等第二批迁移配置。
+forms:
+  prevent-duplicate-open: true
+  cooldown-milliseconds: 750

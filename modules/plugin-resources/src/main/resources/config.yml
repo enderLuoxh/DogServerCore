@@ -1,0 +1,188 @@
+config-version: 4
+locale: zh_CN
+logging:
+  quiet-startup-console: true
+async:
+  core-threads: 1
+  max-threads: 2
+  queue-capacity: 128
+modules:
+  qq-bridge: false
+  bedrock-advancements: true
+  creature-transport: true
+  world-rules: true
+  stats: true
+  residence-placement-guard: true
+  residence-form-bridge: true
+  selective-audit: true
+  shop-language: true
+  shop-buyback-pricing: true
+  tnt-limiter: true
+  command-safety: true
+  bedrock-observation: true
+  permanent-block-exploit-guard: true
+  bedrock-item-guard: true
+  online-weapon-enchant-guard: true
+  trash-recovery: true
+  entity-cleaner: true
+  menu-clock: true
+  paid-flight: true
+  redstone-guard: true
+  tpa: true
+  titles: true
+  activities: true
+  red-packet: true
+  warp-menu: true
+  bedrock-shop-form: true
+  bedrock-guild-form: true
+  skin-sync: true
+  random-teleport: true
+  survival-features: true
+  player-shop-bridge: true
+  world-travel: true
+  stock-market: true
+  daily-tasks: true
+bedrock-observation:
+  worlds: []
+  excluded-worlds:
+  - home_world
+  max-tracked-players: 512
+  players-per-second: 32
+  sample-budget-micros: 1000
+  hover-seconds: 8.0
+  air-speed-blocks-per-second: 12.0
+  high-frequency-per-second: 25
+  consecutive-windows: 3
+  record-cooldown-seconds: 300
+  global-records-per-second: 4
+  recent-records: 30
+command-safety:
+  block-legacy-bedrock-commands: true
+  sanitize-legacy-color-codes: true
+  max-command-chain-length: 2048
+  max-command-block-executions-per-tick: 2048
+  protected-worlds: []
+  log-cooldown-seconds: 300
+  suppress-false-build-height-warning: true
+  build-height-safe-margin: 5
+  log-suppressed-height-warnings: false
+shop-buyback-pricing:
+  items-per-step: 1024
+  discount-per-step: 0.01
+  minimum-multiplier: 0.9
+  buy-discount-per-step: 0.005
+  buy-minimum-multiplier: 0.95
+  recovery-half-life-hours: 24
+  history-half-lives: 7
+  max-history-pages: 500
+menu-clock:
+  audit-interval-ticks: 100
+  excluded-worlds:
+  - warzone_world
+random-teleport:
+  version: '1.1'
+  radius: 10000
+  cooldown-seconds: 30
+  countdown-seconds: 5
+  safe-teleport: true
+  world-filter:
+    mode: WHITELIST
+    worlds:
+    - survival_world
+  search:
+    min-radius: 0
+    max-radius: 10000
+    max-attempts: 30
+    timeout-ms: 5000
+    max-concurrent-searches: 2
+    queue-size: 16
+    attempts-per-tick: 4
+    respect-world-border: true
+    generated-chunks-only: false
+    loaded-chunks-only: false
+    generate-chunks: true
+    center:
+      mode: ZERO
+      x: 0.0
+      z: 0.0
+  safety:
+    min-y: -64
+    max-y: 320
+    require-solid-ground: true
+    avoid-water: true
+    avoid-ocean-biomes: true
+    biome-blacklist:
+    - OCEAN
+    - DEEP_OCEAN
+    - COLD_OCEAN
+    - DEEP_COLD_OCEAN
+    - FROZEN_OCEAN
+    - DEEP_FROZEN_OCEAN
+    - LUKEWARM_OCEAN
+    - DEEP_LUKEWARM_OCEAN
+    - WARM_OCEAN
+    avoid-leaves: true
+    avoid-fences-and-walls: true
+    dangerous-blocks:
+    - LAVA
+    - FIRE
+    - SOUL_FIRE
+    - CAMPFIRE
+    - SOUL_CAMPFIRE
+    - CACTUS
+    - MAGMA_BLOCK
+    - POWDER_SNOW
+    - SWEET_BERRY_BUSH
+    - POINTED_DRIPSTONE
+    - COBWEB
+    neighborhood-check:
+      enabled: true
+      radius: 1
+      max-drop: 4
+      avoid-near-liquid: true
+      min-open-neighbors: 1
+  countdown:
+    cancel-on-move: true
+    movement-threshold: 0.0
+    cancel-on-damage: true
+  sounds:
+    teleport: ENTITY_PLAYER_LEVELUP
+    countdown: BLOCK_NOTE_BLOCK_PLING
+  debug:
+    enabled: false
+    log-validation-rejections: false
+  updates:
+    check-for-updates: false
+    check-interval-minutes: 60
+    modrinth-project: qrtp
+    notify-admins: false
+migration:
+  auto-import: false
+  keep-source-files: true
+world-travel:
+  enabled: true
+  home-world: home_world
+  survival-world: survival_world
+coreprotect-world-filter:
+  enabled: true
+  excluded-worlds:
+  - bedwars
+  excluded-world-prefixes:
+  - dogbedwars_room_
+stock-market:
+  capital-limit-cents: 50000000
+  risk-limit-cents: 10000000
+  fee-bps: 50
+  bar-seconds: 600
+daily-tasks:
+  survival-worlds:
+  - home_world
+  - survival_world
+  - survival_world_nether
+  - survival_world_the_end
+backup:
+  format: zip
+  compression-level: 5
+  luckperms:
+    enabled: true
+    wait-seconds: 30

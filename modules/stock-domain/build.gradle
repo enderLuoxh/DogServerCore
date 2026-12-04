@@ -1,0 +1,22 @@
+// Pure-JDK stock model classes recovered from the rc14 overlay source.
+// The regression loads the untouched rc14 baseline class through an isolated
+// loader and compares signatures and observable behavior with this build.
+tasks.register('stockRegression', JavaExec) {
+    dependsOn testClasses
+    executable = 'D:/Java/25/bin/java.exe'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.stock.StockDifferentialTest'
+    args = [file("$rootDir/baseline/rc14.jar").absolutePath]
+}
+check.dependsOn stockRegression
+
+tasks.register('stockHomeViewRegression', JavaExec) {
+    dependsOn testClasses
+    executable = 'D:/Java/25/bin/java.exe'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.stock.StockHomeViewDifferentialTest'
+}
+check.dependsOn stockHomeViewRegression
+
+// This project uses the executable regression above; no unconfigured JUnit task.
+tasks.named('test') { enabled = false }

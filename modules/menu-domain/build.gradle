@@ -1,0 +1,9 @@
+// Pure shared menu selection; no Bukkit, Core or renderer dependencies.
+tasks.register('selectionRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.menu.model.ChoiceSetTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+tasks.named('check') { dependsOn tasks.named('selectionRegression') }
+tasks.named('test') { enabled = false }

@@ -1,0 +1,26 @@
+build/
+runtime/
+deps/
+input/
+baseline/*.jar
+release/
+__pycache__/
+
+.tooling/
+.gradle/
+.gradle-user-home/
+**/build/
+build-gradle/
+
+migration/stage2/B16/*analysis.jar
+migration/stage2/B16/recovered-owned/
+migration/stage2/B16/vineflower-output/
+migration/stage2/B16/vineflower-linked/
+
+release-source/
+
+.isolated/
+references/
+
+# B57C local deliverable; artifact hashes live in migration evidence.
+/delivery/B57C/

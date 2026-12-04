@@ -1,0 +1,95 @@
+# [随机传送] qRTP 合并模块配置
+# 玩家可见文案请在 messages.yml 修改。
+
+version: "1.1"
+
+# [基础设置] 随机传送最大半径、冷却和倒计时，单位分别为方块与秒。
+radius: 1000
+cooldown-seconds: 30
+countdown-seconds: 5
+safe-teleport: true
+
+# [世界限制] 强制只允许在世界服 survival_world 使用。
+world-filter:
+  mode: WHITELIST
+  worlds:
+    - survival_world
+
+# [搜索限制] 所有区块工作均有并发、队列、次数与超时上限，避免拖慢主线程。
+search:
+  min-radius: 0
+  # max-radius: 1000
+  max-attempts: 30
+  timeout-ms: 5000
+  max-concurrent-searches: 2
+  queue-size: 16
+  attempts-per-tick: 4
+  respect-world-border: true
+  generated-chunks-only: false
+  loaded-chunks-only: false
+  generate-chunks: true
+  center:
+    mode: WORLD_SPAWN
+    x: 0.0
+    z: 0.0
+
+# [安全落点] 避免把玩家传送到液体、树叶、围墙或危险方块。
+safety:
+  min-y: -64
+  max-y: 320
+  require-solid-ground: true
+  avoid-water: true
+  avoid-ocean-biomes: true
+  biome-blacklist:
+    - OCEAN
+    - DEEP_OCEAN
+    - COLD_OCEAN
+    - DEEP_COLD_OCEAN
+    - FROZEN_OCEAN
+    - DEEP_FROZEN_OCEAN
+    - LUKEWARM_OCEAN
+    - DEEP_LUKEWARM_OCEAN
+    - WARM_OCEAN
+  avoid-leaves: true
+  avoid-fences-and-walls: true
+  dangerous-blocks:
+    - LAVA
+    - FIRE
+    - SOUL_FIRE
+    - CAMPFIRE
+    - SOUL_CAMPFIRE
+    - CACTUS
+    - MAGMA_BLOCK
+    - POWDER_SNOW
+    - SWEET_BERRY_BUSH
+    - POINTED_DRIPSTONE
+    - COBWEB
+  neighborhood-check:
+    enabled: true
+    radius: 1
+    max-drop: 4
+    avoid-near-liquid: true
+    min-open-neighbors: 1
+
+# [倒计时] 移动或受伤后取消，避免传送期间状态异常。
+countdown:
+  cancel-on-move: true
+  movement-threshold: 0.0
+  cancel-on-damage: true
+
+# [声音]
+sounds:
+  teleport: "ENTITY_PLAYER_LEVELUP"
+  countdown: "BLOCK_NOTE_BLOCK_PLING"
+
+# [调试] 正常运行请保持关闭。
+debug:
+  enabled: false
+  log-validation-rejections: false
+
+# [更新检查] 已合并进 DogServerCore，由综合核心统一维护。
+updates:
+  check-for-updates: false
+  check-interval-minutes: 60
+  modrinth-project: "qrtp"
+  notify-admins: false

@@ -1,0 +1,9 @@
+menu:
+  title: Synthetic menu
+  items:
+  - text: Old
+    command: dogmission
+  - text: 职业
+    command: daily
+  - text: KeepMe
+    command: custom

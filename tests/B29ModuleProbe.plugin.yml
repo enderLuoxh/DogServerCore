@@ -1,0 +1,5 @@
+name: B29ModuleProbe
+version: 1.0.0
+main: cn.dogserver.core.modules.B29ModuleProbe
+api-version: '1.21'
+depend: [DogServerCore]

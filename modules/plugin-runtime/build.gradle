@@ -1,0 +1,85 @@
+// Source-only Bukkit/runtime composition. No baseline Core or ASM assembly input.
+def locked = new groovy.json.JsonSlurper().parse(rootProject.file('migration/stage2/B16/runtime-dependencies.json'))
+dependencies {
+    implementation project(':menu-domain')
+    implementation project(':qrtp-validation')
+    implementation project(':stock-domain')
+    implementation project(':statistics-domain')
+    implementation project(':stock-java-view')
+    implementation project(':stock-bedrock-view')
+    implementation project(':daily-domain')
+    implementation project(':pure-support')
+    implementation project(':platform-config')
+    implementation project(':backup-file-policy')
+    compileOnly files(locked.keySet().collect { rootProject.file(it) })
+    testImplementation files(locked.keySet().collect { rootProject.file(it) })
+}
+tasks.register('stockHomeFormRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.stock.BedrockStockHomeFormTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+tasks.named('test') { enabled = false }
+check.dependsOn tasks.named('stockHomeFormRegression')
+tasks.register('verifyRuntimeInputs') {
+    doLast {
+        locked.each { name,meta ->
+            def file = rootProject.file(name)
+            def digest = java.security.MessageDigest.getInstance('SHA-256').digest(file.bytes).encodeHex().toString()
+            if (digest != meta.sha256) throw new GradleException("Runtime dependency changed: $name")
+            if (name.contains('baseline/') || name.contains('input/')) throw new GradleException("Legacy binary input forbidden")
+        }
+    }
+}
+compileJava.dependsOn verifyRuntimeInputs
+
+tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xmaxerrs', '1000'] }
+
+tasks.register('bedrockHomeDifferential', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.stock.BedrockHomeDifferential'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn bedrockHomeDifferential
+
+tasks.register('craftEngineCropRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.fixes.CraftEngineCropChainTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('craftEngineCropRegression')
+
+tasks.register('buybackIdentityRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.buyback.BuybackIdentityTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('buybackIdentityRegression')
+
+tasks.register('buybackIdentityRuntimeRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.buyback.ItemStackIdentityRuntimeTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('buybackIdentityRuntimeRegression')
+
+tasks.register('buybackQuoteRuntimeRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.buyback.BuybackQuoteRuntimeTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('buybackQuoteRuntimeRegression')
+
+tasks.register('buybackCraftEngineRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.buyback.BuybackCraftEngineIdentityTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('buybackCraftEngineRegression')
