@@ -1,5 +1,10 @@
 config-version: 4
 locale: zh_CN
+# Optional world-server chunk lifetime index (disabled until explicitly enabled and restarted).
+chunk-maintenance:
+  enabled: false
+  # Guarded: current tracker issues advisory reports only, even when true.
+  auto-delete: false
 logging:
   quiet-startup-console: true
 async:

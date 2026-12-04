@@ -7,6 +7,7 @@ import cn.dogserver.backup.DogServerBackup;
 import cn.dogserver.buyback.ShopBuybackPricingModule;
 import cn.dogserver.buyback.ShulkerBuyback;
 import cn.dogserver.core.audit.CoreProtectWorldFilter;
+import cn.dogserver.core.chunks.ChunkMaintenance;
 import cn.dogserver.core.config.ConfigurationDocument;
 import cn.dogserver.core.features.FeatureModule;
 import cn.dogserver.core.homes.PersonalHomes;
@@ -139,6 +140,7 @@ public final class DogServerCore extends JavaPlugin {
    private WarzoneContextBridge warzoneContext;
    private MigrationService migration;
    private ModuleRegistry modules;
+   private ChunkMaintenance chunkMaintenance;
    private StartupConsoleQuiet startupConsole;
    private MiaoMenu menuModule;
 
@@ -236,6 +238,8 @@ public final class DogServerCore extends JavaPlugin {
       this.registerModules();
       this.bindCommands();
       this.modules.enableConfigured();
+      this.chunkMaintenance = new ChunkMaintenance(this);
+      this.chunkMaintenance.start();
 
       try {
          OptionalDependencies.check("shop-buyback-pricing");
@@ -762,7 +766,12 @@ public final class DogServerCore extends JavaPlugin {
       String var5 = var2.getName().toLowerCase(Locale.ROOT);
       if (var5.equals("dogcore")) {
          if (var4.length == 1) {
-            return startsWith(List.of("check", "reload", "exploit", "observe"), var4[0]);
+            return startsWith(List.of("check", "reload", "exploit", "observe", "chunks"), var4[0]);
+         }
+
+         if (var4.length == 2 && var4[0].equalsIgnoreCase("chunks")
+               && var1 instanceof org.bukkit.command.ConsoleCommandSender) {
+            return startsWith(List.of("scan", "new-season"), var4[1]);
          }
 
          if (var4.length >= 2 && var4[0].equalsIgnoreCase("exploit") && var1.hasPermission("dogservercore.admin")) {
@@ -800,6 +809,9 @@ public final class DogServerCore extends JavaPlugin {
    }
 
    private boolean coreCommand(CommandSender var1, String[] var2) {
+      if (var2.length > 0 && var2[0].equalsIgnoreCase("chunks") && this.chunkMaintenance != null) {
+         return this.chunkMaintenance.command(var1, var2);
+      }
       if (var2.length > 0 && var2[0].equalsIgnoreCase("check")) {
          return this.runSelfCheck(var1);
       }
@@ -1064,6 +1076,7 @@ public final class DogServerCore extends JavaPlugin {
 
    @Override
    public void onDisable() {
+      if (this.chunkMaintenance != null) this.chunkMaintenance.close();
       try {
          SpawnerLimiter.disable();
       } catch (RuntimeException | LinkageError var6) {

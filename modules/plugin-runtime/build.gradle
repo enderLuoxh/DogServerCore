@@ -84,3 +84,11 @@ tasks.register('buybackCraftEngineRegression', JavaExec) {
     executable = 'D:/Java/25/bin/java.exe'
 }
 check.dependsOn tasks.named('buybackCraftEngineRegression')
+
+tasks.register('chunkIndexRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.core.chunks.ChunkIndexTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('chunkIndexRegression')
