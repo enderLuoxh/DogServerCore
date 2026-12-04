@@ -48,6 +48,7 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
         }
     }; // bounded hot-chunk deduplication; SQLite remains the durable authority
     private final ChunkEdits edits;
+    private final ChunkCleanup cleanup;
     private final TrackingFence fence;
     private final Map<String, UUID> startupWorlds = new HashMap<>();
     private volatile boolean ready;
@@ -71,6 +72,50 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
             t.setPriority(Thread.MIN_PRIORITY);
             return t;
         });
+        cleanup = new ChunkCleanup(this);
+    }
+
+    DogServerCore plugin() {
+        return plugin;
+    }
+
+    Path directory() {
+        return directory;
+    }
+
+    static List<String> dimensions() {
+        return DIMENSIONS;
+    }
+
+    /** Runs {@code task} on the single index worker; disk and SQLite work must not use the server thread. */
+    void io(Runnable task) {
+        io.execute(task);
+    }
+
+    /** Only valid on the index worker. */
+    ChunkIndex index() {
+        return db;
+    }
+
+    /** Only valid on the index worker. */
+    void flushNow() throws Exception {
+        if (broken || !ready || !collecting || closed) throw new IllegalStateException("tracking unavailable");
+        flush();
+        if (broken || !collecting) throw new IllegalStateException("tracking interrupted");
+    }
+
+    /** Main thread, before unloading containers or sampling the authoritative candidate list. */
+    void settleObservations() {
+        edits.flush();
+        sample();
+    }
+
+    void cleanupFailed(Throwable error) {
+        fail("Cleanup/index consistency uncertain; retaining tracking gap", error);
+    }
+
+    void finishScan() {
+        scanning.set(false);
     }
 
     public void start() {
@@ -237,12 +282,25 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void worldLoaded(WorldLoadEvent e) {
+        // A maintenance window unloads and reloads these worlds on purpose; only unexpected reloads
+        // invalidate the index.
+        if (cleanup.sealed()) return;
         if (!worlds.isEmpty() && allowedDimension(e.getWorld()) != null) fail("跟踪中的维度重新加载；需要重新核对档期", null);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void worldUnloaded(WorldUnloadEvent e) {
+        if (cleanup.sealed()) return;
         if (!closed && !plugin.getServer().isStopping() && allowedDimension(e.getWorld()) != null) fail("跟踪中的维度已卸载", null);
+    }
+
+    /** Seals the entrance: while a window runs, nothing can teleport a player back in. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void gate(PlayerTeleportEvent e) {
+        if (!cleanup.sealed() || e.getTo() == null) return;
+        if (allowedDimension(e.getTo().getWorld()) == null) return;
+        e.setCancelled(true);
+        e.getPlayer().sendMessage("§c世界服正在维护，暂时无法进入，请稍后再试。");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -297,7 +355,18 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
             sender.sendMessage("区块扫描已在运行。");
             return true;
         }
-        sender.sendMessage(autoDelete ? "自动删除未放行：当前仅生成预览，不改地图。" : "已提交后台区块预览。");
+        if (autoDelete) {
+            // Same task, wider window: report, then clean in the same run, only for eligible chunks.
+            sender.sendMessage("已提交后台区块清理：先卸载三个世界服维度，再删除合格区块。");
+            try {
+                cleanup.run(sender);
+            } catch (RuntimeException | LinkageError e) {
+                scanning.set(false);
+                fail("区块清理窗口未能启动", e);
+            }
+            return true;
+        }
+        sender.sendMessage("已提交后台区块预览。");
         io.execute(() -> {
             try {
                 flush();

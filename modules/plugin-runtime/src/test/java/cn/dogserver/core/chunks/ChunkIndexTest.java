@@ -44,12 +44,38 @@ public final class ChunkIndexTest {
         try (var ignored = new ChunkIndex(directory, "different-world-ids")) {
             throw new AssertionError("changed worlds were accepted");
         } catch (java.sql.SQLException expected) {}
+        cleanupPagingRegression(now, old);
         permanentProtectionRegression(now, old);
         fenceRegression();
         startupProtectionRegression(now, old);
         snapshotRestoreRegression(now, old);
         busyCheckpointRegression(old);
         System.out.println("Chunk index regression OK");
+    }
+
+    private static void cleanupPagingRegression(long now, long old) throws Exception {
+        var directory = Files.createTempDirectory("dogcore-cleanup-paging");
+        String nether = "survival_world_nether";
+        try (var db = new ChunkIndex(directory, "same-worlds")) {
+            var rows = new java.util.HashMap<ChunkIndex.Key, ChunkIndex.Change>();
+            for (int x = 0; x < ChunkIndex.DELETE_PAGE + 1; x++)
+                rows.put(new ChunkIndex.Key(WORLD, x, 0), new ChunkIndex.Change(old, old, 1, false));
+            rows.put(new ChunkIndex.Key(nether, 7, 0), new ChunkIndex.Change(old, old, 1, false));
+            db.flush(rows);
+            var head = db.candidates(now, WORLD);
+            check(head.size() == ChunkIndex.DELETE_PAGE && db.candidates(now, nether).size() == 1,
+                    "overworld backlog cannot block nether");
+            db.advanceCleanupCursor(head.getLast()); // attempts failed; no rows forgotten
+            db.finish(true);
+        }
+        try (var db = new ChunkIndex(directory, "same-worlds")) {
+            var tail = db.candidates(now, WORLD);
+            check(tail.size() == 1 && tail.getFirst().key().x() == ChunkIndex.DELETE_PAGE,
+                    "failed head does not starve later eligible rows, even after restart");
+            db.advanceCleanupCursor(tail.getFirst());
+            check(db.candidates(now, WORLD).getFirst().key().x() == 0, "cursor wraps to retry older failures");
+            db.finish(true);
+        }
     }
 
     private static void permanentProtectionRegression(long now, long old) throws Exception {
@@ -76,7 +102,7 @@ public final class ChunkIndexTest {
         }
     }
     private static void fenceRegression() throws Exception {
-        var directory = Files.createTempDirectory("dogcore-chunk-fence-test");
+        var directory = Files.createTempDirectory("dogcore-chunk-fence-test").resolve("index");
         new TrackingFence(directory).recordDisabledRun();
         check(!Files.exists(directory.resolve("gap.flag")), "no DB means first enable is allowed");
         var fence = new TrackingFence(directory);
@@ -86,6 +112,7 @@ public final class ChunkIndexTest {
             throw new AssertionError("competing or crashed session accepted");
         } catch (java.nio.file.FileAlreadyExistsException expected) {}
         Files.writeString(directory.resolve("preview.tsv"), "test");
+        try (var db = new ChunkIndex(directory, "test-world-ids")) { db.finish(true); }
         fence.finish();
         check(!Files.exists(directory.resolve("preview.tsv")), "clean close invalidates report");
         new TrackingFence(directory).begin(); // simulated startup error before SQLite opens
@@ -144,7 +171,7 @@ public final class ChunkIndexTest {
     }
 
     private static void busyCheckpointRegression(long old) throws Exception {
-        var directory = Files.createTempDirectory("dogcore-chunk-snapshot-busy");
+        var directory = Files.createTempDirectory("dogcore-chunk-snapshot-busy").resolve("index");
         var fence = new TrackingFence(directory);
         fence.begin();
         try (var db = new ChunkIndex(directory, "three-world-ids");

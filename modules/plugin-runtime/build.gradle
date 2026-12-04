@@ -100,3 +100,19 @@ tasks.register('chunkEditsRegression', JavaExec) {
     executable = 'D:/Java/25/bin/java.exe'
 }
 check.dependsOn tasks.named('chunkEditsRegression')
+tasks.register('chunkCrashRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.core.chunks.ChunkCrashTest'
+    executable = 'D:/Java/25/bin/java.exe'
+    args layout.buildDirectory.dir('reports/chunk-crash').get().asFile.absolutePath
+}
+check.dependsOn tasks.named('chunkCrashRegression')
+// Raw Anvil compaction, refusal paths and bounded recovery copies.
+tasks.register('regionPruneRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.core.chunks.RegionPruneTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('regionPruneRegression')
