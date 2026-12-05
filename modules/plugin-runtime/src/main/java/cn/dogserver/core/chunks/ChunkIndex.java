@@ -43,6 +43,10 @@ final class ChunkIndex implements AutoCloseable {
         }
     }
     record Scan(int listed, boolean truncated) {}
+    interface ScanProgress {
+        void started(String dimension);
+        void completed(String dimension, int listed, boolean truncated);
+    }
     private final Connection db;
     private final Path directory;
     private final boolean priorGap;
@@ -162,6 +166,10 @@ final class ChunkIndex implements AutoCloseable {
     }
 
     Scan scan(long now, Iterable<String> dimensions) throws SQLException, IOException {
+        return scan(now, dimensions, null);
+    }
+
+    Scan scan(long now, Iterable<String> dimensions, ScanProgress progress) throws SQLException, IOException {
         if (priorGap) throw new SQLException("索引存在未验证的记录断档");
         Path report = directory.resolve("preview.tsv");
         Path temporary = directory.resolve("preview.tsv.tmp");
@@ -173,6 +181,8 @@ final class ChunkIndex implements AutoCloseable {
             out.write("# advisory only, never use as a deletion manifest; " + Instant.ofEpochMilli(now) + "\n");
             out.write("dimension\tx\tz\tcreated_ms\tlast_visit_ms\tstay_ms\n");
             for (String dimension : dimensions) {
+                if (progress != null) progress.started(dimension);
+                int before = count;
                 q.setString(1, dimension);
                 q.setLong(2, now - QUIET_AGE_MS);
                 q.setLong(3, now - QUIET_AGE_MS);
@@ -185,6 +195,7 @@ final class ChunkIndex implements AutoCloseable {
                         count++;
                     }
                 }
+                if (progress != null) progress.completed(dimension, count - before, more);
                 if (more) break;
             }
             if (more) out.write("# truncated at " + REPORT_LIMIT + "\n");
