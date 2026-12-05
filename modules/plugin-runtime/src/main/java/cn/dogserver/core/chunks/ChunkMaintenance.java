@@ -368,14 +368,30 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
         }
         sender.sendMessage("已提交后台区块预览。");
         io.execute(() -> {
+            long started = System.nanoTime();
             try {
+                plugin.getLogger().info("[区块维护] 预览开始：写入待保存的索引记录，再查询三个维度；不会读取地图文件。");
                 flush();
                 if (broken || !collecting) throw new IllegalStateException("索引记录有断档");
-                var result = db.scan(System.currentTimeMillis(), DIMENSIONS);
+                var result = db.scan(System.currentTimeMillis(), DIMENSIONS, new ChunkIndex.ScanProgress() {
+                    private long dimensionStarted;
+
+                    @Override public void started(String dimension) {
+                        dimensionStarted = System.nanoTime();
+                        plugin.getLogger().info("[区块维护] 正在查询 " + dimension + " 的索引。");
+                    }
+
+                    @Override public void completed(String dimension, int listed, boolean truncated) {
+                        plugin.getLogger().info("[区块维护] " + dimension + "：列出 " + listed + " 个候选，用时 "
+                                + elapsedMillis(dimensionStarted) + " ms"
+                                + (truncated ? "；已达报告上限，剩余候选及后续维度未列出。" : "。"));
+                    }
+                });
                 if (broken || !collecting) throw new IllegalStateException("扫描期间记录停止");
                 plugin.getLogger().info("[区块维护] 仅预览：" + result.listed() + " 个候选"
                         + (result.truncated() ? "（报告已截断）" : "")
-                        + "，报告 data/chunk-maintenance/preview.tsv；未修改地图。");
+                        + "，总用时 " + elapsedMillis(started)
+                        + " ms，报告 data/chunk-maintenance/preview.tsv；未修改地图。");
             } catch (Exception | LinkageError e) {
                 fail("区块预览未完成", e);
             } finally {
@@ -383,6 +399,10 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
             }
         });
         return true;
+    }
+
+    private static long elapsedMillis(long started) {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
     }
 
     @Override public void close() {

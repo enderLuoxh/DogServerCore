@@ -25,7 +25,17 @@ public final class ChunkIndexTest {
                 newChunk, new ChunkIndex.Change(now, now, 0, false)));
             db.flush(Map.of(tenMinutes, new ChunkIndex.Change(0, old, 5_000, false),
                 edited, new ChunkIndex.Change(0, old, 1, false)));
-            var report = db.scan(now, List.of(WORLD));
+            var events = new java.util.ArrayList<String>();
+            String nether = "survival_world_nether";
+            var report = db.scan(now, List.of(WORLD, nether), new ChunkIndex.ScanProgress() {
+                @Override public void started(String dimension) { events.add(dimension + ":start"); }
+
+                @Override public void completed(String dimension, int listed, boolean truncated) {
+                    events.add(dimension + ":" + listed + ":" + truncated);
+                }
+            });
+            check(events.equals(List.of(WORLD + ":start", WORLD + ":1:false",
+                    nether + ":start", nether + ":0:false")), "progress includes empty dimensions in order");
             check(report.listed() == 1 && !report.truncated(), "only untouched below 10 minutes and old enough");
             check(Files.readString(directory.resolve("preview.tsv")).contains(WORLD + "\t-1\t-2"), "negative coordinates");
             db.finish(true);
