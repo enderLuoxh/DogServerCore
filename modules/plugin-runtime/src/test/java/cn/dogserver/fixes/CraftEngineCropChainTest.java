@@ -21,6 +21,8 @@ public final class CraftEngineCropChainTest {
 
    public static void main(String[] args) {
       cropIdsAreExplicit();
+      addedCropsUseConfiguredMatureAges();
+      actualBreakTraversalUsesOneAnchorPerPlant();
       onlyMatchingMatureNeighboursExpand();
       limitIsRespected();
       failedBreakIsTraversalBarrier();
@@ -37,6 +39,65 @@ public final class CraftEngineCropChainTest {
       check("vanilla crop", CraftEngineCrops.isCropId("minecraft:wheat"), false);
       check("null id", CraftEngineCrops.isCropId(null), false);
       check("blank namespace", CraftEngineCrops.isCropId(":onion_crop"), false);
+   }
+
+   private static void addedCropsUseConfiguredMatureAges() {
+      Map<String, Integer> crops = Map.ofEntries(
+          Map.entry("corn_delight:corn_crop", 7),
+          Map.entry("dumplings_delight:chinese_cabbages", 7), Map.entry("dumplings_delight:eggplant", 7),
+          Map.entry("dumplings_delight:fennel", 7), Map.entry("dumplings_delight:garlic", 7),
+          Map.entry("dumplings_delight:garlic_chive", 7), Map.entry("dumplings_delight:greenonion", 7),
+          Map.entry("rusticdelight:bell_peppers_crop", 7), Map.entry("rusticdelight:coffee_crop", 5),
+          Map.entry("rusticdelight:cotton_crop", 3), Map.entry("rusticdelight:dark_bell_peppers_crop", 7),
+          Map.entry("rusticdelight:pale_bell_peppers_crop", 7), Map.entry("veggiesdelight:bellpepper_crop", 7),
+          Map.entry("veggiesdelight:broccoli_crop", 5), Map.entry("veggiesdelight:cauliflower_crop", 7),
+          Map.entry("veggiesdelight:garlic_crop", 5), Map.entry("veggiesdelight:sweet_potato_crop", 5),
+          Map.entry("veggiesdelight:turnip_crop", 5), Map.entry("veggiesdelight:zucchini_crop", 7)
+      );
+      crops.forEach((id, age) -> {
+         check(id + " allowed", CraftEngineCrops.isCropId(id), true);
+         check(id + " maturity", CraftEngineCrops.maxAge(id, null), age);
+         check(id + " halves", CraftEngineCrops.doubled(id), id.equals("corn_delight:corn_crop"));
+      });
+      check("corn harvests produce at the upper half", CraftEngineCrops.harvestUpper("corn_delight:corn_crop"), true);
+      check("rice still harvests the upper half", CraftEngineCrops.harvestUpper("farmersdelight:rice"), true);
+      check("pitcher stays on the lower half", CraftEngineCrops.harvestUpper("farmersdelight:advanced_pitcher_crop"), false);
+      check("tomatoes on a rope", CraftEngineCrops.maxAge("farmersdelight:tomatoes", true), 3);
+      check("ground tomatoes", CraftEngineCrops.maxAge("farmersdelight:tomatoes", false), 7);
+      check("missing rope state", CraftEngineCrops.maxAge("farmersdelight:tomatoes", null), -1);
+      check("vegetable decor excluded", CraftEngineCrops.maxAge("veggiesdelight:bellpepper_crate", null), -1);
+      check("unknown crop excluded", CraftEngineCrops.maxAge("corn_delight:unknown_crop", null), -1);
+   }
+
+   private static void actualBreakTraversalUsesOneAnchorPerPlant() {
+      Model model = new Model();
+      String corn = "corn_delight:corn_crop";
+      model.put(0, 64, 0, corn);
+      Block root = model.put(0, 65, 0, corn);
+      for (int x = 1; x <= 5; x++) {
+         model.put(x, 64, 0, corn);
+         model.put(x, 65, 0, corn);
+      }
+      java.util.function.Function<Block,Block> harvestAnchor = b -> {
+         if (!corn.equals(model.id(b)) || b.getX() == 4) return null; // x=4 models an immature plant.
+         return b.getY() == 65 ? b : b.getRelative(0, 1, 0);
+      };
+      java.util.ArrayList<Integer> attempts = new java.util.ArrayList<>();
+      int result = CraftEngineCrops.breakConnected(root, harvestAnchor, b -> {
+         check("only upper half is passed to the actual breaker", b.getY(), 65);
+         attempts.add(b.getX());
+         return b.getX() != 2; // protection cancels this plant.
+      }, 64);
+      check("only the first plant is harvested", result, 1);
+      check("canonical root, each half and protected barrier handled once", attempts, List.of(1, 2));
+      attempts.clear();
+      int limitResult = CraftEngineCrops.breakConnected(root, harvestAnchor, b -> { attempts.add(b.getX()); return true; }, 2);
+      check("success limit", limitResult, 2);
+      check("dedup within limit", attempts, List.of(1, 2));
+      attempts.clear();
+      int immatureResult = CraftEngineCrops.breakConnected(root, harvestAnchor, b -> { attempts.add(b.getX()); return true; }, 64);
+      check("immature plant breaks the chain", immatureResult, 3);
+      check("does not enter immature or beyond", attempts, List.of(1, 2, 3));
    }
 
    private static void onlyMatchingMatureNeighboursExpand() {

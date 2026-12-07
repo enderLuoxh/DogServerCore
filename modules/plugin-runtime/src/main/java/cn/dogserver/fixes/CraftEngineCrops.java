@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.Locale;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
@@ -22,6 +23,7 @@ import org.bukkit.plugin.Plugin;
  */
 final class CraftEngineCrops {
    private static final int[][] DIRECTIONS = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+   private static final String CORN = "corn_delight:corn_crop";
    private static final Set<String> CROP_IDS = Set.of(
       "farmersdelight:cabbages",
       "farmersdelight:onions",
@@ -40,7 +42,26 @@ final class CraftEngineCrops {
       "farmersdelight:wild_potatoes",
       "farmersdelight:wild_beetroots",
       "farmersdelight:wild_rice",
-      "farmersdelight:sandy_shrub"
+      "farmersdelight:sandy_shrub",
+      CORN,
+      "dumplings_delight:chinese_cabbages",
+      "dumplings_delight:eggplant",
+      "dumplings_delight:fennel",
+      "dumplings_delight:garlic",
+      "dumplings_delight:garlic_chive",
+      "dumplings_delight:greenonion",
+      "rusticdelight:bell_peppers_crop",
+      "rusticdelight:coffee_crop",
+      "rusticdelight:cotton_crop",
+      "rusticdelight:dark_bell_peppers_crop",
+      "rusticdelight:pale_bell_peppers_crop",
+      "veggiesdelight:bellpepper_crop",
+      "veggiesdelight:broccoli_crop",
+      "veggiesdelight:cauliflower_crop",
+      "veggiesdelight:garlic_crop",
+      "veggiesdelight:sweet_potato_crop",
+      "veggiesdelight:turnip_crop",
+      "veggiesdelight:zucchini_crop"
    );
 
    private CraftEngineCrops() {
@@ -133,9 +154,9 @@ final class CraftEngineCrops {
       return value instanceof Enum<?> e ? e.name().toLowerCase(Locale.ROOT) : String.valueOf(value);
    }
 
-   private static boolean doubled(String id) {
+   static boolean doubled(String id) {
       return "farmersdelight:rice".equals(id) || "farmersdelight:wild_rice".equals(id)
-         || "farmersdelight:advanced_pitcher_crop".equals(id);
+         || "farmersdelight:advanced_pitcher_crop".equals(id) || CORN.equals(id);
    }
 
    static boolean matureOfState(Object state) {
@@ -145,16 +166,21 @@ final class CraftEngineCrops {
       // Manifest-defined wild seed/crop plants have no growth state: one harvest per plant.
       if (id.startsWith("farmersdelight:wild_") || "farmersdelight:sandy_shrub".equals(id)) return true;
       Object age = property(state, "age");
-      if (!(age instanceof Integer)) return false;
-      int maximum = switch (id) {
-         case "farmersdelight:rice", "farmersdelight:advanced_beetroots" -> 3;
+      int maximum = maxAge(id, "farmersdelight:tomatoes".equals(id) ? property(state, "ropelogged") : null);
+      return maximum >= 0 && age instanceof Integer value && value == maximum;
+   }
+
+   static int maxAge(String id, Object ropelogged) {
+      if (!isCropId(id)) return -1;
+      return switch (id) {
+         case "farmersdelight:rice", "farmersdelight:advanced_beetroots", "rusticdelight:cotton_crop" -> 3;
          case "farmersdelight:advanced_pitcher_crop" -> 4;
          case "farmersdelight:advanced_torchflower_crop" -> 2;
-         case "farmersdelight:tomatoes" -> Boolean.TRUE.equals(property(state, "ropelogged")) ? 3 : 7;
+         case "rusticdelight:coffee_crop", "veggiesdelight:broccoli_crop", "veggiesdelight:garlic_crop",
+              "veggiesdelight:sweet_potato_crop", "veggiesdelight:turnip_crop" -> 5;
+         case "farmersdelight:tomatoes" -> ropelogged instanceof Boolean rope ? (rope ? 3 : 7) : -1;
          default -> 7;
       };
-      if ("farmersdelight:tomatoes".equals(id) && !(property(state, "ropelogged") instanceof Boolean)) return false;
-      return (Integer) age == maximum;
    }
 
    static Block harvestBlock(Block block, Object snapshot) {
@@ -169,9 +195,13 @@ final class CraftEngineCrops {
       if (!id.equals(idOfState(lowerState)) || !id.equals(idOfState(upperState))
          || !"lower".equals(half(lowerState)) || !"upper".equals(half(upperState))
          || !matureOfState(lowerState) || !matureOfState(upperState)) return null;
-      // Rice panicles are harvested at the upper half (upper_independent=true).
-      // Pitcher uses its lower half (sync_ages=true, upper_independent=false).
-      return "farmersdelight:advanced_pitcher_crop".equals(id) ? lowerBlock : upperBlock;
+      return harvestUpper(id) ? upperBlock : lowerBlock;
+   }
+
+   static boolean harvestUpper(String id) {
+      // Corn's configured produce loot only matches a mature upper half; rice panicles
+      // likewise use the upper half. An advanced pitcher crop uses the lower half.
+      return doubled(id) && !"farmersdelight:advanced_pitcher_crop".equals(id);
    }
 
    static boolean mature(Block block) {
@@ -211,6 +241,13 @@ final class CraftEngineCrops {
 
    static int breakConnected(org.bukkit.entity.Player player, Block root, String rootId, int limit) {
       if (!isCropId(rootId) || root == null || limit <= 0) return 0;
+      return breakConnected(root, candidate -> {
+         Object snapshot = state(candidate);
+         return rootId.equals(idOfState(snapshot)) ? harvestBlock(candidate, snapshot) : null;
+      }, player::breakBlock, limit);
+   }
+
+   static int breakConnected(Block root, Function<Block, Block> harvestAnchor, Predicate<Block> breakBlock, int limit) {
       ArrayDeque<Block> queue = new ArrayDeque<>();
       Set<String> seen = new HashSet<>();
       seen.add(root.getX() + ":" + root.getY() + ":" + root.getZ());
@@ -218,13 +255,11 @@ final class CraftEngineCrops {
       int count = 0;
       while (!queue.isEmpty() && count < limit) {
          Block candidate = queue.poll();
-         Object snapshot = state(candidate);
-         if (!rootId.equals(idOfState(snapshot))) continue;
-         Block anchor = harvestBlock(candidate, snapshot);
+         Block anchor = harvestAnchor.apply(candidate);
          if (anchor == null || !seen.add(anchor.getX() + ":" + anchor.getY() + ":" + anchor.getZ())) continue;
          // Player.breakBlock owns protection, actual events, drops and plugin replanting.
          // Final cancellation/failure is a traversal barrier; both halves share one anchor.
-         if (!player.breakBlock(anchor)) continue;
+         if (!breakBlock.test(anchor)) continue;
          count++;
          for (int[] d : DIRECTIONS) queue.add(anchor.getRelative(d[0], d[1], d[2]));
       }
