@@ -169,6 +169,39 @@ public final class PersonalHomes implements Listener {
       return new ArrayList<>(this.user(var1).getHomes());
    }
 
+   List<String> homeSuggestions(Player player, String prefix) {
+      User user = this.user(player);
+      if (!user.isAuthorized("essentials.home")) {
+         return List.of();
+      }
+
+      List<String> suggestions = new ArrayList<>();
+      for (String key : this.names(player)) {
+         Location home = user.getHome(key);
+         if (home == null || home.getWorld() == null) {
+            continue;
+         }
+         if (player.getWorld() != home.getWorld()
+               && this.essentials.getSettings().isWorldHomePermissions()
+               && !user.isAuthorized("essentials.worlds." + home.getWorld().getName())) {
+            continue;
+         }
+         String displayName = this.label(player, key);
+         if (displayName.regionMatches(true, 0, prefix, 0, prefix.length()) && !suggestions.contains(displayName)) {
+            suggestions.add(displayName);
+         }
+      }
+
+      if (user.isAuthorized("essentials.home.bed")
+            && "bed".regionMatches(true, 0, prefix, 0, prefix.length())
+            && !suggestions.contains("bed")) {
+         suggestions.add("bed");
+      }
+
+      suggestions.sort(String.CASE_INSENSITIVE_ORDER);
+      return suggestions;
+   }
+
    private String quota(Player var1) {
       long var2 = Math.max(0, var1.getStatistic(Statistic.PLAY_ONE_MINUTE));
       return "已设置 "

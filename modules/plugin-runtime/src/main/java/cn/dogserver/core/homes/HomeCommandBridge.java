@@ -8,6 +8,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.permissions.PermissionAttachment;
@@ -18,12 +19,15 @@ public final class HomeCommandBridge implements CommandExecutor {
    private final DogServerCore core;
    private final PluginCommand command;
    private final CommandExecutor delegate;
+   private final TabCompleter tabDelegate;
+   private final TabCompleter homeCompleter = this::completeHome;
 
    private HomeCommandBridge(DogServerCore var1, PluginCommand var2, PersonalHomes var3) {
       this.homes = var3;
       this.core = var1;
       this.command = var2;
       this.delegate = var2.getExecutor();
+      this.tabDelegate = var2.getTabCompleter();
    }
 
    public static void install(DogServerCore var0, PersonalHomes var1) {
@@ -44,6 +48,9 @@ public final class HomeCommandBridge implements CommandExecutor {
          for (PluginCommand var7 : (java.lang.Iterable<PluginCommand>) var2) {
             HomeCommandBridge var8 = new HomeCommandBridge(var0, var7, var1);
             var7.setExecutor(var8);
+            if (var7.getName().equals("home")) {
+               var7.setTabCompleter(var8.homeCompleter);
+            }
             INSTALLED.add(var8);
          }
       }
@@ -51,12 +58,27 @@ public final class HomeCommandBridge implements CommandExecutor {
 
    public static void uninstall() {
       for (HomeCommandBridge var1 : INSTALLED) {
+         if (var1.command.getTabCompleter() == var1.homeCompleter) {
+            var1.command.setTabCompleter(var1.tabDelegate);
+         }
          if (var1.command.getExecutor() == var1) {
             var1.command.setExecutor(var1.delegate);
          }
       }
 
       INSTALLED.clear();
+   }
+
+   private List<String> completeHome(CommandSender sender, Command command, String alias, String[] args) {
+      if (sender instanceof Player player && args.length == 1 && !args[0].contains(":")) {
+         return this.homes.homeSuggestions(player, args[0]);
+      }
+
+      List<String> suggestions = this.tabDelegate == null ? null : this.tabDelegate.onTabComplete(sender, command, alias, args);
+      if (suggestions == null && this.delegate instanceof TabCompleter completer) {
+         suggestions = completer.onTabComplete(sender, command, alias, args);
+      }
+      return suggestions;
    }
 
    @Override

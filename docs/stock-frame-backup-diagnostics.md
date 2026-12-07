@@ -24,8 +24,8 @@ The archive integration test requires Windows 7-Zip (`C:/Program Files/7-Zip/7z.
 
 No Minecraft server or Java/Bedrock client was started. Actual Paper/CraftEngine event ordering and Linux `7zz` are not validated by these tests. The earlier production permission error / exit 1 cannot be diagnosed retroactively because its output was not retained.
 
-## Home Tab source gap
+## Home Tab compatibility
 
-GitHub main still has the executor-only HomeCommandBridge. The prior verified home-Tab deliverable at `C:/Users/lenovo/DogCore-home-tab-20261205` is absent on this computer, and no existing home-Tab patch was found in the three prior Core work directories. It was not recreated or included.
+This follow-up restores the already accepted Home Tab behavior from the locally installed 33908c1024a599c00faf8fe1870ecc3f8d30ca6c0005b1e538fd1c1a6e52e2f6 package (SHA-256 matches the earlier production readback). Its two home classes are the only class-content differences versus the earlier 1271ea03 RC2. The restored Java source was rebuilt together with the backup diagnostics and stock-chart fixes; the full javap instruction listings for HomeCommandBridge and PersonalHomes match the accepted artifact after normalizing constant pool indexes and instruction positions. The command execution path and home label storage are unchanged.
 
-The newly built JAR therefore does **not** include that uncommitted home-Tab fix. It is a branch validation artifact, not a complete replacement for the reported deployed `33908c...` RC2 build. No test-server or production JAR was replaced, and nothing was deployed or merged.
+Offline JDK 25 Gradle check, plugin-runtime check, and dogServerCoreJar all passed. The combined artifact was not installed or tested live; Linux 7zz and the earlier production backup failure remain unverified.
