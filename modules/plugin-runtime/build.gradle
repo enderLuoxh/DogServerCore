@@ -124,3 +124,13 @@ tasks.register('stockChartFrameRegression', JavaExec) {
     executable = 'D:/Java/25/bin/java.exe'
 }
 check.dependsOn stockChartFrameRegression
+
+tasks.register('backupArchiveRegression', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.backup.BackupArchiveTest'
+    executable = 'D:/Java/25/bin/java.exe'
+    args layout.buildDirectory.dir('reports/backup-archive').get().asFile.absolutePath,
+         file('src/test/fixtures/FakeSevenZip.cs').absolutePath
+}
+check.dependsOn backupArchiveRegression

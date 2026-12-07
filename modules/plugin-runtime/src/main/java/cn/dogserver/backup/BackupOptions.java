@@ -6,7 +6,6 @@ import java.io.BufferedWriter;
 import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -15,14 +14,12 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.bukkit.command.CommandSender;
@@ -133,43 +130,20 @@ public final class BackupOptions {
       throw new IOException(EditableMessages.format("backup.executable-8846f99f7245", "请把 {0} 放入 {1}", new Object[]{var10, var11}));
    }
 
-   private static void execute(List<String> var0, Path var1, Path var2, String var3, boolean var4) throws Exception {
-      Process var5 = new ProcessBuilder(var0).directory(var1.toFile()).redirectErrorStream(true).redirectOutput(var2.toFile()).start();
-
+   public static Path archive(YamlConfiguration config, Path root, Path data, String password) throws Exception {
+      Path diagnostic = data.resolve("backup/last-7zip-failure.log");
+      SevenZipProcess.Phase[] phase = {SevenZipProcess.Phase.COMPRESSION};
       try {
-         try (OutputStream var6 = var5.getOutputStream()) {
-            if (!var3.isEmpty()) {
-               byte[] var7 = (var3 + "\n" + (var4 ? var3 + "\n" : "")).getBytes(StandardCharsets.UTF_8);
-
-               try {
-                  var6.write(var7);
-                  var6.flush();
-               } finally {
-                  Arrays.fill(var7, (byte)0);
-               }
-            }
-         }
-
-         if (!var5.waitFor(6L, TimeUnit.HOURS)) {
-            throw new IOException(EditableMessages.text("7-Zip 执行超时", "backup.execute-45bb483bb7f1"));
-         }
-
-         if (var5.exitValue() != 0) {
-            int var10 = var5.exitValue();
-            throw new IOException(EditableMessages.format("backup.execute-360806e890ac", "7-Zip 执行失败，退出码 {0}，本次备份未发布", new Object[]{var10}));
-         }
-      } finally {
-         if (var5.isAlive()) {
-            var5.destroy();
-            if (!var5.waitFor(5L, TimeUnit.SECONDS)) {
-               var5.destroyForcibly();
-               var5.waitFor();
-            }
-         }
+         return archiveInternal(config, root, data, password, diagnostic, phase);
+      } catch (SevenZipProcess.Failure error) {
+         throw error;
+      } catch (Exception error) {
+         throw SevenZipProcess.failure(phase[0], diagnostic, password, error, "process not started or preparation/publication failed");
       }
    }
 
-   public static Path archive(YamlConfiguration var0, Path var1, Path var2, String var3) throws Exception {
+   private static Path archiveInternal(YamlConfiguration var0, Path var1, Path var2, String var3,
+                                       Path diagnostic, SevenZipProcess.Phase[] phase) throws Exception {
       validate(var0);
       if (var3.indexOf(10) < 0 && var3.indexOf(13) < 0 && var3.indexOf(0) < 0) {
          String var4 = var0.getString("format", "zip").toLowerCase(Locale.ROOT);
@@ -202,8 +176,8 @@ public final class BackupOptions {
             );
             Path var9 = var8.resolveSibling(var8.getFileName() + ".part");
             Path var10 = Files.createTempFile(var7, ".backup-list-", ".txt");
-            Path var11 = Files.createTempFile(var7, ".backup-process-", ".log");
             boolean var12 = false;
+            Exception failure = null;
 
             try {
                HashSet var13 = new HashSet();
@@ -280,17 +254,30 @@ public final class BackupOptions {
                   var39.add(var4.equals("7z") ? "-mhe=on" : "-mem=AES256");
                }
 
-               execute(var39, var1, var11, var3, true);
-               execute(List.of(var5.toString(), "t", "-t" + var4, "-sccUTF-8", "-bd", var9.toString()), var1, var11, var3, false);
-               var12 = true;
+               SevenZipProcess.run(var39, var1, diagnostic, var3, true, phase[0]);
+               phase[0] = SevenZipProcess.Phase.VERIFICATION;
+               SevenZipProcess.run(List.of(var5.toString(), "t", "-t" + var4, "-sccUTF-8", "-bd", var9.toString()),
+                  var1, diagnostic, var3, false, phase[0]);
+               phase[0] = SevenZipProcess.Phase.PUBLICATION;
                Files.move(var9, var8);
+               var12 = true;
                return var8;
+            } catch (Exception error) {
+               failure = error;
+               throw error;
             } finally {
-               Files.deleteIfExists(var10);
-               Files.deleteIfExists(var11);
-               if (!var12) {
-                  Files.deleteIfExists(var9);
+               // Try every cleanup and keep the process failure as the primary diagnostic.
+               IOException cleanupFailure = null;
+               for (Path temporary : var12 ? List.of(var10) : List.of(var10, var9)) {
+                  try { Files.deleteIfExists(temporary); }
+                  catch (IOException error) {
+                     IOException safe = new IOException("temporary backup cleanup failed: " + error.getClass().getSimpleName());
+                     if (failure != null) failure.addSuppressed(safe);
+                     else if (cleanupFailure == null) cleanupFailure = safe;
+                     else cleanupFailure.addSuppressed(safe);
+                  }
                }
+               if (cleanupFailure != null) throw cleanupFailure;
             }
          } else {
             throw new IOException(EditableMessages.text("未设置备份目录", "backup.archive-6c15ffef99ac"));

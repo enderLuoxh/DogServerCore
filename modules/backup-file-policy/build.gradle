@@ -2,3 +2,12 @@
 
 // This project uses the executable regression above; no unconfigured JUnit task.
 tasks.named('test') { enabled = false }
+
+tasks.register('sevenZipProcessRegression', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.backup.SevenZipProcessTest'
+    executable = 'D:/Java/25/bin/java.exe'
+    args layout.buildDirectory.dir('reports/sevenzip-process').get().asFile.absolutePath
+}
+check.dependsOn sevenZipProcessRegression
