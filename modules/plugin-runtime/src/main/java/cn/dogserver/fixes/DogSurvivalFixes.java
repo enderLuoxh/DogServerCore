@@ -20,12 +20,15 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -38,7 +41,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -62,6 +67,7 @@ import org.geysermc.floodgate.api.FloodgateApi;
 public final class DogSurvivalFixes extends LegacyPluginAdapter implements Listener, CommandExecutor {
    private Economy economy;
    private final Set<UUID> breaking = ConcurrentHashMap.newKeySet();
+   private final Map<UUID, VeinDropBatch> dropBatches = new HashMap<>();
    private boolean craftEngineRegistered;
    private final Map<UUID, String> chatInput = new ConcurrentHashMap<>();
    private final Map<UUID, String> selectedResidence = new ConcurrentHashMap<>();
@@ -159,24 +165,8 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
          }
          Block harvestRoot = CraftEngineCrops.harvestBlock(var3, state);
          if (harvestRoot == null) return;
-         if (!this.breaking.add(var2.getUniqueId())) {
-            return;
-         }
-         try {
-            Bukkit.getScheduler().runTask(this, () -> {
-               try {
-                  if (var2.isOnline()
-                     && !(event instanceof org.bukkit.event.Cancellable cancelled && cancelled.isCancelled())) {
-                     CraftEngineCrops.breakConnected(var2, harvestRoot, var4, this.maxBlocks() - 1);
-                  }
-               } finally {
-                  this.breaking.remove(var2.getUniqueId());
-               }
-            });
-         } catch (RuntimeException schedulingFailure) {
-            this.breaking.remove(var2.getUniqueId());
-            throw schedulingFailure;
-         }
+         this.startVein(var2, var3, event instanceof Cancellable cancellable ? cancellable : null,
+            breaker -> CraftEngineCrops.breakConnected(harvestRoot, var4, breaker, this.maxBlocks() - 1), false);
       } catch (ReflectiveOperationException | RuntimeException expected) {
          // A malformed or unavailable optional event must never break the main listener.
       }
@@ -363,7 +353,7 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
             Material var3 = var1.getBlock().getType();
             if (CropVein.starts(this.veinType(var3), var1.getBlock(), var3)) {
                Block var4 = var1.getBlock();
-               Bukkit.getScheduler().runTask(this, () -> this.breakConnected(var2, var4, var3));
+               this.startVein(var2, var4, var1, breaker -> this.breakConnected(var4, var3, breaker), true);
             }
          }
       }
@@ -374,34 +364,65 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
       return var2.endsWith("_ORE") || var2.equals("ANCIENT_DEBRIS") || var2.endsWith("_LOG") || var2.endsWith("_STEM") || var2.endsWith("_HYPHAE");
    }
 
-   private void breakConnected(Player var1, Block var2, Material var3) {
-      if (var1.isOnline()) {
-         this.breaking.add(var1.getUniqueId());
-         ArrayDeque var4 = new ArrayDeque();
-         HashSet var5 = new HashSet();
-
-         for (int[] var9 : DIRS) {
-            var4.add(var2.getRelative(var9[0], var9[1], var9[2]));
-         }
-
-         int var13 = 0;
-
-         while (!var4.isEmpty() && var13 < this.maxBlocks() - 1) {
-            Block var14 = CropVein.candidate((Block)var4.poll(), var3);
-            String var15 = var14.getWorld().getUID() + ":" + var14.getX() + ":" + var14.getY() + ":" + var14.getZ();
-            if (var5.add(var15) && CraftEngineCrops.state(var14) == null && CropVein.matches(var14, var3) && var1.breakBlock(var14)) {
-               var13++;
-
-               for (int[] var12 : DIRS) {
-                  var4.add(var14.getRelative(var12[0], var12[1], var12[2]));
-               }
+   private void startVein(Player player, Block trigger, Cancellable original,
+                          ToIntFunction<Predicate<Block>> chain, boolean reportCount) {
+      UUID id = player.getUniqueId();
+      if (!this.breaking.add(id)) return;
+      VeinDropBatch batch = this.getConfig().getBoolean("vein-mining.collect-drops-at-feet", true)
+         ? new VeinDropBatch(id, trigger) : null;
+      if (batch != null) this.dropBatches.put(id, batch);
+      try {
+         Bukkit.getScheduler().runTask(this, () -> {
+            int count = 0;
+            try {
+               if (!player.isOnline() || !trigger.getWorld().equals(player.getWorld())
+                  || (original != null && original.isCancelled())) return;
+               if (batch != null) batch.expect(null);
+               count = chain.applyAsInt(block -> {
+                  if (batch != null) batch.expect(block);
+                  try {
+                     return player.breakBlock(block);
+                  } finally {
+                     if (batch != null) batch.expect(null);
+                  }
+               });
+               if (reportCount) this.sendVeinCount(player, count);
+            } finally {
+               this.dropBatches.remove(id);
+               this.breaking.remove(id);
+               if (batch != null) batch.finish(player.isOnline() ? player.getLocation() : null, count);
             }
-         }
-
-         this.breaking.remove(var1.getUniqueId());
-         sendVeinCount(var1, var13);
+         });
+      } catch (RuntimeException schedulingFailure) {
+         this.dropBatches.remove(id);
+         this.breaking.remove(id);
+         throw schedulingFailure;
       }
    }
+
+   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+   public void onVeinDrops(BlockDropItemEvent event) {
+      VeinDropBatch batch = this.dropBatches.get(event.getPlayer().getUniqueId());
+      if (batch != null) batch.take(event);
+   }
+
+   private int breakConnected(Block root, Material blockType, Predicate<Block> breaker) {
+      ArrayDeque<Block> queue = new ArrayDeque<>();
+      Set<Block> seen = new HashSet<>();
+      seen.add(root);
+      for (int[] d : DIRS) queue.add(root.getRelative(d[0], d[1], d[2]));
+      int count = 0;
+      int limit = this.maxBlocks() - 1;
+      while (!queue.isEmpty() && count < limit) {
+         Block candidate = CropVein.candidate(queue.poll(), blockType);
+         if (!seen.add(candidate) || CraftEngineCrops.state(candidate) != null
+            || !CropVein.matches(candidate, blockType) || !breaker.test(candidate)) continue;
+         count++;
+         for (int[] d : DIRS) queue.add(candidate.getRelative(d[0], d[1], d[2]));
+      }
+      return count;
+   }
+
 
    private void openResidenceMainLegacy(Player var1) {
       if (this.bedrock(var1)) {

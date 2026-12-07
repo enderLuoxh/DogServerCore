@@ -134,3 +134,12 @@ tasks.register('backupArchiveRegression', JavaExec) {
          file('src/test/fixtures/FakeSevenZip.cs').absolutePath
 }
 check.dependsOn backupArchiveRegression
+
+
+tasks.register('veinDropRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.fixes.VeinDropBatchTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('veinDropRegression')

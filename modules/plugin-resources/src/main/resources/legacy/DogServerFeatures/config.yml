@@ -6,4 +6,6 @@ vein-mining:
   # 开启服务后直接触发，不要求潜行；玩家可随时在 /vein 中关闭。
   require-sneaking: false
   default-enabled-after-purchase: true
+  # Batch this chain's items before spawning; XP still behaves normally.
+  collect-drops-at-feet: true
 players: {}

@@ -239,12 +239,12 @@ final class CraftEngineCrops {
       return found;
    }
 
-   static int breakConnected(org.bukkit.entity.Player player, Block root, String rootId, int limit) {
+   static int breakConnected(Block root, String rootId, Predicate<Block> breaker, int limit) {
       if (!isCropId(rootId) || root == null || limit <= 0) return 0;
       return breakConnected(root, candidate -> {
          Object snapshot = state(candidate);
          return rootId.equals(idOfState(snapshot)) ? harvestBlock(candidate, snapshot) : null;
-      }, player::breakBlock, limit);
+      }, breaker, limit);
    }
 
    static int breakConnected(Block root, Function<Block, Block> harvestAnchor, Predicate<Block> breakBlock, int limit) {
