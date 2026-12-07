@@ -20,6 +20,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -33,6 +34,8 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -370,6 +373,25 @@ public final class ChartMaps implements Listener, AutoCloseable {
          Object key = this.id.invoke(definition);
          return key != null && "farmersdelight".equals(this.namespace.invoke(key))
             && "cutting_board".equals(this.path.invoke(key));
+      }
+   }
+
+   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+   public void useOnItemFrame(PlayerInteractEntityEvent event) {
+      this.guardItemFrame(event);
+   }
+
+   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+   public void useAtItemFrame(PlayerInteractAtEntityEvent event) {
+      this.guardItemFrame(event);
+   }
+
+   private void guardItemFrame(PlayerInteractEntityEvent event) {
+      // GlowItemFrame extends ItemFrame. Inspect only the event's hand, keeping an
+      // ordinary map in the other hand usable. Neither event consumes the chart.
+      if (event.getRightClicked() instanceof ItemFrame
+         && this.chart(event.getPlayer().getInventory().getItem(event.getHand()))) {
+         event.setCancelled(true);
       }
    }
 

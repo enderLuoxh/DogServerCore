@@ -116,3 +116,11 @@ tasks.register('regionPruneRegression', JavaExec) {
     executable = 'D:/Java/25/bin/java.exe'
 }
 check.dependsOn tasks.named('regionPruneRegression')
+
+tasks.register('stockChartFrameRegression', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.stock.ChartMapsFrameTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn stockChartFrameRegression
