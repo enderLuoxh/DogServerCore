@@ -38,19 +38,19 @@ public final class BackupArchiveTest {
       check("success leaves no failure log",!Files.exists(data.resolve("backup/last-7zip-failure.log")));
       Path fixture=data.resolve("backup/7za.exe");
       Path compiler=Path.of(System.getenv("SystemRoot"),"Microsoft.NET/Framework64/v4.0.30319/csc.exe");
-      Process build=new ProcessBuilder(compiler.toString(),"/nologo","/out:"+fixture,args[1]).redirectErrorStream(true).start();
+      Process build=new ProcessBuilder(compiler.toString(),"/nologo","/out:"+fixture,Path.of(args[1]).toString()).redirectErrorStream(true).start();
       String compilerOutput=new String(build.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
       if(build.waitFor()!=0)throw new AssertionError("fixture compilation: "+compilerOutput);
       final String password="TEST-only-password-789";
       long published=count(out,".zip");
       Path log=data.resolve("backup/last-7zip-failure.log");
-      for(String mode:List.of("compress1","verify1","cleanup")) {
+      for(String mode:List.of("compress2","verify1","cleanup")) {
          Files.writeString(data.resolve("backup/scenario.txt"),mode);
          SevenZipProcess.Failure error=failed(()->BackupOptions.archive(config,source,data,password));
          String content=Files.readString(log);
          var phase=mode.equals("verify1")?SevenZipProcess.Phase.VERIFICATION:SevenZipProcess.Phase.COMPRESSION;
          check(mode+" correct failure phase",error.phase()==phase);
-         check(mode+" nonzero refused",error.getMessage().contains("exit code 1"));
+         check(mode+" nonzero refused",error.getMessage().contains(mode.equals("verify1")?"exit code 1":"exit code 2"));
          check(mode+" stage output retained",content.contains("mode="+mode));
          check(mode+" password redacted",!content.contains(password)&&!error.getMessage().contains(password)&&content.contains("[REDACTED]"));
          check(mode+" bounded diagnostic",Files.size(log)<=SevenZipProcess.MAX_LOG_BYTES);
@@ -59,6 +59,20 @@ public final class BackupArchiveTest {
          if(!mode.equals("cleanup"))check(mode+" part removed",count(out,".part")==0);
          else check("cleanup failure keeps primary diagnosis",error.getSuppressed().length>0&&content.contains("mode=cleanup"));
       }
+      Files.writeString(source.resolve("world/disappears.jfr.tmp"),"transient");
+      Files.writeString(data.resolve("backup/scenario.txt"),"disappears");
+      byte[] previousFailure=Files.readAllBytes(log);
+      Path degraded=BackupOptions.archive(config,source,data,"");
+      check("warning archive published with regular filename",Files.isRegularFile(degraded)
+         && degraded.getParent().equals(out) && degraded.toString().endsWith(".zip"));
+      check("archive count increases on warning",count(out,".zip")==published+1);
+      try(ZipFile zip=new ZipFile(degraded.toFile())) {
+         check("warning archive contains surviving file",zip.getEntry("world/example.txt")!=null);
+         check("vanished file not present",zip.getEntry("world/disappears.jfr.tmp")==null);
+      }
+      String warning=Files.readString(data.resolve("backup/last-7zip-warning.log"));
+      check("warning records actual vanished filename",warning.contains("exit=1")&&warning.contains("disappears.jfr.tmp"));
+      check("warning leaves previous failure log intact",Arrays.equals(previousFailure,Files.readAllBytes(log)));
       // A later valid run must not erase the latest failure or touch older archives.
       byte[] latest=Files.readAllBytes(log);Files.delete(fixture);
       Path second=BackupOptions.archive(config,source,data,"");

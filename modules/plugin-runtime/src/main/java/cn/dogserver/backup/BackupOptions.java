@@ -254,10 +254,12 @@ public final class BackupOptions {
                   var39.add(var4.equals("7z") ? "-mhe=on" : "-mem=AES256");
                }
 
-               SevenZipProcess.run(var39, var1, diagnostic, var3, true, phase[0]);
-               phase[0] = SevenZipProcess.Phase.VERIFICATION;
-               SevenZipProcess.run(List.of(var5.toString(), "t", "-t" + var4, "-sccUTF-8", "-bd", var9.toString()),
-                  var1, diagnostic, var3, false, phase[0]);
+               boolean warned = SevenZipProcess.runCompression(var39, var1, diagnostic, var3);
+               if (!warned) {
+                  phase[0] = SevenZipProcess.Phase.VERIFICATION;
+                  SevenZipProcess.run(List.of(var5.toString(), "t", "-t" + var4, "-sccUTF-8", "-bd", var9.toString()),
+                     var1, diagnostic, var3, false, phase[0]);
+               }
                phase[0] = SevenZipProcess.Phase.PUBLICATION;
                Files.move(var9, var8);
                var12 = true;

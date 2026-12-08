@@ -42,6 +42,19 @@ public final class SevenZipProcess {
 
    static void run(List<String> command, Path directory, Path diagnostic, String password,
                    boolean confirmPassword, Phase phase, Duration timeout) throws IOException {
+      execute(command, directory, diagnostic, password, confirmPassword, phase, timeout, false);
+   }
+
+   /** Return true when the compressor completed with non-fatal warnings. */
+   public static boolean runCompression(List<String> command, Path directory, Path diagnostic, String password)
+      throws IOException {
+      return execute(command, directory, diagnostic, password, true, Phase.COMPRESSION, Duration.ofHours(6), true);
+   }
+
+   private static boolean execute(List<String> command, Path directory, Path diagnostic, String password,
+                                  boolean confirmPassword, Phase phase, Duration timeout, boolean allowWarning)
+      throws IOException {
+      boolean warning = false;
       Process process = null;
       Capture capture = null;
       Thread reader = null;
@@ -59,7 +72,9 @@ public final class SevenZipProcess {
             }
          }
          if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) throw new IOException("process timed out");
-         if (process.exitValue() != 0) throw new IOException("exit code " + process.exitValue());
+         int exit = process.exitValue();
+         warning = allowWarning && exit == 1;
+         if (exit != 0 && !warning) throw new IOException("exit code " + exit);
       } catch (Exception error) {
          problem = error;
          interrupted = error instanceof InterruptedException;
@@ -98,6 +113,18 @@ public final class SevenZipProcess {
       }
       try {
          if (problem != null) throw failure(phase, diagnostic, password, problem, capture == null ? "" : capture.snapshot());
+         if (warning) {
+            Path warningLog = diagnostic.resolveSibling("last-7zip-warning.log");
+            String report = "time=" + Instant.now() + "\nstage=compression\nstatus=warning\nexit=1\noutput (bounded tail):\n"
+               + redact(capture.snapshot(), password) + "\n";
+            byte[] bytes = report.getBytes(StandardCharsets.UTF_8);
+            try {
+               writeLatest(warningLog, bytes.length > MAX_LOG_BYTES ? Arrays.copyOf(bytes, MAX_LOG_BYTES) : bytes);
+            } catch (IOException | RuntimeException ex) {
+               System.getLogger(SevenZipProcess.class.getName()).log(System.Logger.Level.WARNING, report);
+            }
+         }
+         return warning;
       } finally {
          // Persist first: an interrupted FileChannel can otherwise lose the failure log.
          if (interrupted) Thread.currentThread().interrupt();
