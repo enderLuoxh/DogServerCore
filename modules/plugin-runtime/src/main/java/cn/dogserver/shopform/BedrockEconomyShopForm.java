@@ -616,6 +616,7 @@ public final class BedrockEconomyShopForm extends LegacyPluginAdapter implements
    }
 
    private void confirmSell(Player var1, ShopCategory var2, ShopItem var3, int var4, int var5) {
+      if (var5 < 1 || this.countPlain(var1, var3.getMaterial()) < var5) return;
       BigDecimal var6 = this.sellPrice(var1, var3, var5);
       org.geysermc.cumulus.form.ModalForm.Builder var10002 = ModalForm.builder().title(EditableMessages.text("§e确认出售", "shop.confirmSell-667432ccfdff"));
       String var10003 = this.name(var3);
@@ -823,7 +824,7 @@ public final class BedrockEconomyShopForm extends LegacyPluginAdapter implements
       if (var5 >= 1 && var5 <= 2304 && this.countPlain(var1, var3.getMaterial()) >= var5) {
          BigDecimal var6 = this.sellPrice(var1, var3, 1);
          BigDecimal var7 = this.sellPrice(var1, var3, var5);
-         this.removePlain(var1, var3.getMaterial(), var5);
+         if (!this.removePlain(var1, var3.getMaterial(), var5)) return;
          if (!this.shop.getEconomyProvider().deposit(var1, var7.doubleValue())) {
             this.give(var1, var3.getMaterial(), var5);
             var1.sendMessage(EditableMessages.text("§c入账失败，物品已退回。", "shop.sell-ddf23625822c"));
@@ -968,12 +969,13 @@ public final class BedrockEconomyShopForm extends LegacyPluginAdapter implements
       return var3;
    }
 
-   private void removePlain(Player var1, Material var2, int var3) {
-      ItemStack[] var4 = var1.getInventory().getStorageContents();
+   private boolean removePlain(Player var1, Material var2, int var3) {
+      ItemStack[] actual = var1.getInventory().getStorageContents();
+      ItemStack[] var4 = Arrays.stream(actual).map(s -> s == null ? null : s.clone()).toArray(ItemStack[]::new);
 
       for (int var5 = 0; var5 < var4.length && var3 > 0; var5++) {
          ItemStack var6 = var4[var5];
-         if (var6 != null && var6.getType() == var2 && this.isPlain(var6) && !this.isMenuClock(var6)) {
+         if (var6 != null && var6.getType() == var2 && this.isPlain(actual[var5]) && !this.isMenuClock(actual[var5])) {
             int var7 = Math.min(var3, var6.getAmount());
             var6.setAmount(var6.getAmount() - var7);
             var3 -= var7;
@@ -983,16 +985,13 @@ public final class BedrockEconomyShopForm extends LegacyPluginAdapter implements
          }
       }
 
+      if (var3 != 0) return false;
       var1.getInventory().setStorageContents(var4);
+      return true;
    }
 
    private boolean isPlain(ItemStack var1) {
-      if (!var1.hasItemMeta()) {
-         return true;
-      }
-
-      ItemMeta var2 = var1.getItemMeta();
-      return !var2.hasDisplayName() && !var2.hasLore() && !var2.hasEnchants() && !var2.hasCustomModelData();
+      return cn.dogserver.buyback.ShulkerBuyback.plain(var1);
    }
 
    private boolean isMenuClock(ItemStack var1) {

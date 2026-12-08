@@ -45,7 +45,7 @@ import java.util.UUID;
 /**
  * Synthetic, in-memory normal-item quote check for the shulker buyback path.
  *
- * <p>This does not call commit and never debits/credits an account. It exercises the
+ * <p>This does not call buyback commit and never debits/credits an account. It also invokes the Core form sell rejection entry with a counting fake economy. It exercises the
  * production quote() code with an EconomyShop instance whose storage, pricing and
  * category objects are inert local fakes. No server implementation, plugin jar,
  * network, real player or production data is involved. The CraftEngine class in
@@ -129,6 +129,8 @@ public final class BuybackCraftEngineIdentityTest {
 
         confirmRejects(buyback);
         boxConfirmRejects(buyback);
+        outerBoxRejects(buyback);
+        formRejects(shop);
 
         System.out.println("BUYBACK_CRAFTENGINE_PASS checks=" + checks);
         for (String line : transcript) System.out.println("  " + line);
@@ -160,6 +162,7 @@ public final class BuybackCraftEngineIdentityTest {
         pending(buyback).put(player.getUniqueId(), quote);
         buyback.confirm(player, quote.token());
         check("confirm.revalidate.pending-empty", true, pending(buyback).isEmpty());
+        check("confirm.revalidate.item-unchanged", true, storage[0] == custom && custom.getAmount() == 10);
         check("confirm.revalidate.rejected-message", 1, messages.size());
     }
 
@@ -177,6 +180,51 @@ public final class BuybackCraftEngineIdentityTest {
         check("confirm.box.valid-quote", false, validQuote(buyback, player, quote));
     }
 
+    private static void outerBoxRejects(ShulkerBuyback buyback) throws Exception {
+        BoxStack box = box(new ItemStack[]{stack(Material.GOLDEN_CARROT, 7)});
+        Player player = player(new ItemStack[]{box});
+        ShulkerBuyback.Quote quote = buyback.quote(player, true);
+        check("outer.vanilla-held.count", 7, quote.count());
+        CraftEngineItems.CUSTOM.add(box);
+        check("outer.custom-held.count", 0, buyback.quote(player, true).count());
+        check("outer.custom-backpack.count", 0, buyback.quote(player, false).count());
+        check("outer.changed-before-commit", false, validQuote(buyback, player, quote));
+        CraftEngineItems.CUSTOM.remove(box);
+        check("outer.restored-valid", true, validQuote(buyback, player, quote));
+    }
+
+    private static void formRejects(EconomyShopPlugin shop) throws Exception {
+        var type = cn.dogserver.shopform.BedrockEconomyShopForm.class;
+        Object form = allocate(type);
+        set(form, "shop", shop);
+        set(form, "menuClockKey", new org.bukkit.NamespacedKey("test", "menu"));
+        int[] credits = {0};
+        set(shop, "economyProvider", proxy(com.economyshop.economy.EconomyProvider.class, (p,m,a) -> {
+            if (m.getName().equals("deposit")) credits[0]++;
+            return defaultValue(m.getReturnType());
+        }));
+        Method count = type.getDeclaredMethod("countPlain", Player.class, Material.class);
+        Method remove = type.getDeclaredMethod("removePlain", Player.class, Material.class, int.class);
+        Method sell = type.getDeclaredMethod("sell", Player.class, ShopCategory.class, ShopItem.class, int.class, int.class);
+        Method confirm = type.getDeclaredMethod("confirmSell", Player.class, ShopCategory.class, ShopItem.class, int.class, int.class);
+        for (Method m : new Method[]{count, remove, sell, confirm}) m.setAccessible(true);
+        SyntheticStack custom = stack(Material.GOLDEN_CARROT, 10);
+        CraftEngineItems.CUSTOM.add(custom);
+        ItemStack[] storage = {custom, stack(Material.GOLDEN_CARROT, 4)};
+        Player player = player(storage);
+        check("form.quote-only-vanilla", 4, count.invoke(form, player, Material.GOLDEN_CARROT));
+        check("form.insufficient-no-deduct", false, remove.invoke(form, player, Material.GOLDEN_CARROT, 5));
+        check("form.partial-not-applied", 4, storage[1].getAmount());
+        check("form.custom-unchanged", 10, custom.getAmount());
+        check("form.vanilla-remove", true, remove.invoke(form, player, Material.GOLDEN_CARROT, 4));
+        check("form.vanilla-removed", null, storage[1]);
+        check("form.custom-still-same", true, custom.equals(storage[0]) && !ShulkerBuyback.plain(storage[0]));
+        ShopItem product = item(101, Material.GOLDEN_CARROT, "3.00");
+        confirm.invoke(form, player, null, product, 0, 10);
+        sell.invoke(form, player, null, product, 0, 10);
+        check("form.actual-sell-zero-deposit", 0, credits[0]);
+        check("form.actual-sell-no-deduction", 10, custom.getAmount());
+    }
     @SuppressWarnings("unchecked")
     private static Map<UUID, ShulkerBuyback.Quote> pending(ShulkerBuyback buyback) throws Exception {
         return (Map<UUID, ShulkerBuyback.Quote>) field(ShulkerBuyback.class, "pending").get(buyback);
@@ -276,6 +324,7 @@ public final class BuybackCraftEngineIdentityTest {
         Server server = proxy(Server.class, (p, m, a) -> switch (m.getName()) {
             case "getPluginManager" -> manager;
             case "isPrimaryThread" -> true;
+            case "getScheduler" -> proxy(org.bukkit.scheduler.BukkitScheduler.class, (q,n,b) -> defaultValue(n.getReturnType()));
             default -> defaultValue(m.getReturnType());
         });
         Field field = Bukkit.class.getDeclaredField("server");
@@ -290,6 +339,7 @@ public final class BuybackCraftEngineIdentityTest {
     private static Player player(ItemStack[] storage, List<String> messages) {
         PlayerInventory inventory = proxy(PlayerInventory.class, (p, m, a) -> switch (m.getName()) {
             case "getStorageContents" -> storage;
+            case "setStorageContents" -> { System.arraycopy((ItemStack[]) a[0], 0, storage, 0, storage.length); yield null; }
             case "getItem" -> storage[(Integer) a[0]];
             case "getHeldItemSlot" -> 0;
             default -> defaultValue(m.getReturnType());
@@ -341,6 +391,7 @@ public final class BuybackCraftEngineIdentityTest {
             SyntheticStack copy = new SyntheticStack();
             copy.type = type;
             copy.amount = amount;
+            if (CraftEngineItems.CUSTOM.contains(this)) CraftEngineItems.CUSTOM.add(copy);
             return copy;
         }
         @Override public boolean equals(Object other) {

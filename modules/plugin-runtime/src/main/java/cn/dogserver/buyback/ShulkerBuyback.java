@@ -254,7 +254,8 @@ public final class ShulkerBuyback implements Listener {
       return var0 != null && (var0.getType() == Material.SHULKER_BOX || var0.getType().name().endsWith("_SHULKER_BOX"));
    }
 
-   static boolean plain(ItemStack var0) {
+   /** Shared eligibility for material-priced system sales; never infer vanilla from material alone. */
+   public static boolean plain(ItemStack var0) {
       return var0 != null
          && !var0.getType().isAir()
          && var0.getAmount() > 0
@@ -353,7 +354,7 @@ public final class ShulkerBuyback implements Listener {
    }
 
    private static boolean safeBox(ItemStack var0) {
-      if (isBox(var0) && var0.getAmount() == 1) {
+      if (isBox(var0) && var0.getAmount() == 1 && CraftEngineItemIdentity.identify(var0) == CraftEngineItemIdentity.Kind.VANILLA) {
          BlockStateMeta var1 = (BlockStateMeta)var0.getItemMeta();
          ShulkerBox var2 = (ShulkerBox)var1.getBlockState();
          return var1.getPersistentDataContainer().isEmpty()
@@ -516,7 +517,7 @@ public final class ShulkerBuyback implements Listener {
          }
 
          if (isBox(var5.before)) {
-            if (!isBox(var6)) {
+            if (!safeBox(var6)) {
                return false;
             }
 

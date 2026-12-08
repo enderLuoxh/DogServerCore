@@ -157,7 +157,7 @@ public final class CageShop implements Listener {
       LinkedHashMap<Material, Integer> var4 = new LinkedHashMap();
 
       for (ItemStack var8 : var1.getInventory().getStorageContents()) {
-         if (var8 != null && !var8.getType().isAir() && var8.getType() != Material.CLOCK && var8.isSimilar(new ItemStack(var8.getType()))) {
+         if (ShulkerBuyback.plain(var8) && var8.getType() != Material.CLOCK) {
             var4.merge(var8.getType(), var8.getAmount(), Integer::sum);
          }
       }
