@@ -341,6 +341,7 @@ public final class BuybackCraftEngineIdentityTest {
             case "getStorageContents" -> storage;
             case "setStorageContents" -> { System.arraycopy((ItemStack[]) a[0], 0, storage, 0, storage.length); yield null; }
             case "getItem" -> storage[(Integer) a[0]];
+            case "setItem" -> { storage[(Integer) a[0]] = (ItemStack) a[1]; yield null; }
             case "getHeldItemSlot" -> 0;
             default -> defaultValue(m.getReturnType());
         });

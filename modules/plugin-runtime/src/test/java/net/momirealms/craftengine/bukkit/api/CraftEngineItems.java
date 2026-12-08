@@ -20,6 +20,8 @@ public final class CraftEngineItems {
     public static final Set<ItemStack> CUSTOM =
             Collections.newSetFromMap(new IdentityHashMap<>());
 
+    public static final java.util.Map<ItemStack, String> IDS = new IdentityHashMap<>();
+
     private CraftEngineItems() {
     }
 
@@ -34,6 +36,6 @@ public final class CraftEngineItems {
         if (mode == Mode.FAIL) {
             throw new IllegalStateException("synthetic CraftEngine API failure");
         }
-        return CUSTOM.contains(stack) ? "synthetic:custom_crop" : null;
+        return CUSTOM.contains(stack) ? IDS.getOrDefault(stack, "synthetic:custom_crop") : null;
     }
 }

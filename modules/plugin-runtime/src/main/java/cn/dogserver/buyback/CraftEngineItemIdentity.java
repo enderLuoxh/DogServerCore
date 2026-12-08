@@ -89,6 +89,17 @@ final class CraftEngineItemIdentity {
         }
     }
 
+    static boolean sameIdentity(ItemStack actual, ItemStack template) {
+        Kind a = identify(actual), b = identify(template);
+        if (a == Kind.UNKNOWN || a != b) return false;
+        if (a == Kind.VANILLA) return true;
+        try {
+            Method id = getCustomItemId;
+            if (id == null) return false;
+            Object left = id.invoke(null, actual), right = id.invoke(null, template);
+            return left != null && right != null && left.toString().equals(right.toString());
+        } catch (Throwable unavailable) { return false; }
+    }
     private static void resolve(ClassLoader loader) {
         synchronized (CraftEngineItemIdentity.class) {
             if (resolvedLoader == loader && isCustomItem != null) {

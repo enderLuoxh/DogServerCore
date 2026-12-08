@@ -154,26 +154,15 @@ public final class CageShop implements Listener {
 
    private static void bedrockSell(Object var0, Player var1, int var2) {
       EconomyShopPlugin var3 = (EconomyShopPlugin)ExperienceMenus.field(var0, "shop");
-      LinkedHashMap<Material, Integer> var4 = new LinkedHashMap();
-
-      for (ItemStack var8 : var1.getInventory().getStorageContents()) {
-         if (ShulkerBuyback.plain(var8) && var8.getType() != Material.CLOCK) {
-            var4.merge(var8.getType(), var8.getAmount(), Integer::sum);
-         }
+      LinkedHashMap<Integer, Integer> var4 = new LinkedHashMap<>();
+      ArrayList<ShopItem> var18 = new ArrayList<>();
+      for (ShopItem item : var3.getShopItemManager().getAllItems()) {
+         if (!item.isEnabled() || item.getMaterial() == Material.CLOCK
+            || !(Boolean)ExperienceMenus.call(var0, "allowed", new Class[]{Player.class, String.class}, var1, item.getPermission())
+            || ((BigDecimal)ExperienceMenus.call(var0, "sellPrice", new Class[]{Player.class, ShopItem.class, int.class}, var1, item, 1)).signum() <= 0) continue;
+         int count = cn.dogserver.buyback.SalePlan.count(var1, item);
+         if (count > 0) { var4.put(item.getId(), count); var18.add(item); }
       }
-
-      ArrayList var18 = new ArrayList();
-
-      for (Material var21 : (java.lang.Iterable<Material>) var4.keySet()) {
-         ShopItem var23 = var3.getShopItemManager().getItemByMaterial(var21);
-         if (var23 != null
-            && var23.isEnabled()
-            && (Boolean)ExperienceMenus.call(var0, "allowed", new Class[]{Player.class, String.class}, var1, var23.getPermission())
-            && ((BigDecimal)ExperienceMenus.call(var0, "sellPrice", new Class[]{Player.class, ShopItem.class, int.class}, var1, var23, 1)).signum() > 0) {
-            var18.add(var23);
-         }
-      }
-
       int var20 = Math.max(1, (var18.size() + 17) / 18);
       int var22 = Math.max(0, Math.min(var2, var20 - 1));
       sellPages.put(var1.getUniqueId(), var22);
@@ -182,7 +171,7 @@ public final class CageShop implements Listener {
       ArrayList<Runnable> var10 = new ArrayList();
 
       for (ShopItem var12 : (java.lang.Iterable<ShopItem>) var18.subList(var22 * 18, Math.min(var18.size(), var22 * 18 + 18))) {
-         int var13 = (Integer)var4.get(var12.getMaterial());
+         int var13 = (Integer)var4.get(var12.getId());
          String var10001 = String.valueOf(ExperienceMenus.call(var0, "name", new Class[]{ShopItem.class}, var12));
          int var15 = var13;
          String var14 = var10001;

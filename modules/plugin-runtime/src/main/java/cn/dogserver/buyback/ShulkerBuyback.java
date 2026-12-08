@@ -335,24 +335,37 @@ public final class ShulkerBuyback implements Listener {
       return var2;
    }
 
-   private ShopItem product(Player var1, Material var2) {
+   private ShopItem product(Player var1, int id) {
+      ShopItem candidate = this.shop.getShopItemManager().getItem(id);
+      if (candidate == null) return null;
+      Material var2 = candidate.getMaterial();
       if (this.shop.getShopConfig().isBlacklisted(var2)) {
          return null;
       }
 
-      ShopItem var3 = this.shop.getShopItemManager().getItemByMaterial(var2);
+      ShopItem var3 = candidate;
       if (var3 != null && var3.isEnabled() && var3.getMaterial() == var2 && permit(var1, var3.getPermission())) {
          ShopCategory var4 = this.shop.getCategoryManager().getCategory(var3.getCategoryId());
          if (var4 == null || !var4.isEnabled() || !permit(var1, var4.getPermission())) {
             return null;
          } else {
-            return var3.getItemData() != null && !var3.getItemData().isBlank() && !plain(var3.getDisplayItem()) ? null : var3;
+            return var3;
          }
       } else {
          return null;
       }
    }
 
+   private ShopItem productFor(Player player, ItemStack actual) {
+      ShopItem match = null;
+      for (ShopItem candidate : this.shop.getShopItemManager().getAllItems()) {
+         if (SaleIdentity.matches(actual, candidate) && this.product(player, candidate.getId()) != null) {
+            if (match != null) return null; // Ambiguous templates must not silently choose a price.
+            match = candidate;
+         }
+      }
+      return match;
+   }
    private static boolean safeBox(ItemStack var0) {
       if (isBox(var0) && var0.getAmount() == 1 && CraftEngineItemIdentity.identify(var0) == CraftEngineItemIdentity.Kind.VANILLA) {
          BlockStateMeta var1 = (BlockStateMeta)var0.getItemMeta();
@@ -386,32 +399,33 @@ public final class ShulkerBuyback implements Listener {
 
                for (int var12 = 0; var12 < 27; var12++) {
                   ItemStack var13 = var11.getInventory().getItem(var12);
-                  if (plain(var13) && !var4.contains(var13.getType())) {
-                     var5.add(new ShulkerBuyback.Leaf(var9, var12, var13.clone()));
+                  ShopItem selected = this.productFor(var1, var13);
+                  if (selected != null && !var4.contains(var13.getType())) {
+                     var5.add(new ShulkerBuyback.Leaf(var9, var12, var13.clone(), selected.getId()));
                   }
                }
-            } else if (!var2 && plain(var10) && !var4.contains(var10.getType())) {
+            } else if (!var2 && var10 != null && this.productFor(var1, var10) != null && !var4.contains(var10.getType())) {
                var6.put(var9, var10.clone());
-               var5.add(new ShulkerBuyback.Leaf(var9, -1, var10.clone()));
+               var5.add(new ShulkerBuyback.Leaf(var9, -1, var10.clone(), this.productFor(var1, var10).getId()));
             }
          }
       }
 
-      TreeMap<Material, Integer> var26 = new TreeMap();
+      TreeMap<Integer, Integer> var26 = new TreeMap();
 
       for (ShulkerBuyback.Leaf var29 : (java.lang.Iterable<ShulkerBuyback.Leaf>) var5) {
-         var26.merge(var29.stack.getType(), var29.stack.getAmount(), Math::addExact);
+         var26.merge(var29.id, var29.stack.getAmount(), Math::addExact);
       }
 
       double var28 = this.shop.getShopConfig().isModuleEnabled("sales-tax") ? this.shop.getShopConfig().getSalesTax() / 100.0 : 0.0;
       if (Double.isFinite(var28) && !(var28 < 0.0) && !(var28 > 1.0)) {
          ArrayList var30 = new ArrayList();
-         HashMap<Material, Integer> var31 = new HashMap();
+         HashMap<Integer, Integer> var31 = new HashMap();
          BigDecimal var14 = BigDecimal.ZERO;
          int var15 = 0;
 
          for (Entry var17 : var26.entrySet()) {
-            ShopItem var18 = this.product(var1, (Material)var17.getKey());
+            ShopItem var18 = this.product(var1, (Integer)var17.getKey());
             if (var18 != null) {
                int var19 = (Integer)var17.getValue();
                if (var18.getStockMode() == StockMode.FINITE) {
@@ -421,7 +435,7 @@ public final class ShulkerBuyback implements Listener {
                if (var19 > 0) {
                   double var20 = var18.getStockMode() == StockMode.FINITE && var18.isDynamicPricing()
                      ? this.shop.getPricingService().getFiniteSellMultiplier(var18.getCurrentStock(), var18.getMaxStock(), var19)
-                     : this.shop.getPricingService().getSellMultiplier(((Material)var17.getKey()).name(), var19);
+                     : this.shop.getPricingService().getSellMultiplier(var18.getMaterial().name(), var19);
                   if (Double.isFinite(var20) && !(var20 <= 0.0)) {
                      BigDecimal var22 = var18.getEffectiveSellPrice(var1, var20);
                      if (var22 != null && var22.signum() > 0) {
@@ -429,8 +443,8 @@ public final class ShulkerBuyback implements Listener {
                         BigDecimal var24 = MoneyUtil.tax(var23, BigDecimal.valueOf(var28));
                         BigDecimal var25 = MoneyUtil.sellerReceives(var23, var24);
                         if (var25.signum() > 0) {
-                           var30.add(new ShulkerBuyback.Line(var18.getId(), (Material)var17.getKey(), var19, var22, var23, var24, var25));
-                           var31.put((Material)var17.getKey(), var19);
+                           var30.add(new ShulkerBuyback.Line(var18.getId(), var18.getMaterial(), var19, var22, var23, var24, var25));
+                           var31.put(var18.getId(), var19);
                            var14 = var14.add(var25);
                            var15 = Math.addExact(var15, var19);
                         }
@@ -445,9 +459,9 @@ public final class ShulkerBuyback implements Listener {
             LinkedHashMap<Integer, LinkedHashMap<Integer, ItemStack>> var33 = new LinkedHashMap();
 
             for (ShulkerBuyback.Leaf var37 : (java.lang.Iterable<ShulkerBuyback.Leaf>) var5) {
-               int var40 = Math.min(var37.stack.getAmount(), var31.getOrDefault(var37.stack.getType(), 0));
+               int var40 = Math.min(var37.stack.getAmount(), var31.getOrDefault(var37.id, 0));
                if (var40 != 0) {
-                  var31.put(var37.stack.getType(), (Integer)var31.get(var37.stack.getType()) - var40);
+                  var31.put(var37.id, (Integer)var31.get(var37.id) - var40);
                   ItemStack var21 = var37.stack.clone();
                   var21.setAmount(var21.getAmount() - var40);
                   ItemStack var44 = var21.getAmount() == 0 ? null : var21;
@@ -504,100 +518,14 @@ public final class ShulkerBuyback implements Listener {
          && var2.slots.stream().allMatch(var1x -> Objects.equals(var1x.before, var1.getInventory().getItem(var1x.index)));
    }
 
-   private boolean currentIdentityEligible(Player var1, ShulkerBuyback.Quote var2) {
-      ItemStack[] var3 = var1.getInventory().getStorageContents();
-      for (ShulkerBuyback.Slot var5 : var2.slots) {
-         if (var5.index < 0 || var5.index >= var3.length) {
-            return false;
-         }
-
-         ItemStack var6 = var3[var5.index];
-         if (var6 == null) {
-            return false;
-         }
-
-         if (isBox(var5.before)) {
-            if (!safeBox(var6)) {
-               return false;
-            }
-
-            ItemMeta var7 = var5.before.getItemMeta();
-            ItemMeta var8 = var5.after.getItemMeta();
-            ItemMeta var9 = var6.getItemMeta();
-            if (!(var7 instanceof BlockStateMeta) || !(var8 instanceof BlockStateMeta) || !(var9 instanceof BlockStateMeta)) {
-               return false;
-            }
-
-            ShulkerBox var10 = (ShulkerBox)((BlockStateMeta)var7).getBlockState();
-            ShulkerBox var11 = (ShulkerBox)((BlockStateMeta)var8).getBlockState();
-            ShulkerBox var12 = (ShulkerBox)((BlockStateMeta)var9).getBlockState();
-
-            for (int var13 = 0; var13 < 27; var13++) {
-               ItemStack var14 = var10.getInventory().getItem(var13);
-               ItemStack var15 = var11.getInventory().getItem(var13);
-               if (!Objects.equals(var14, var15)) {
-                  ItemStack var16 = var12.getInventory().getItem(var13);
-                  if (var16 == null || !plain(var16)) {
-                     return false;
-                  }
-               }
-            }
-         } else if (!plain(var6)) {
-            return false;
-         }
-      }
-
-      return true;
+   private boolean validQuote(Player player, ShulkerBuyback.Quote quote) {
+      if (!this.unchanged(player, quote)) return false;
+      try {
+         // Re-select actual stacks by explicit product template and reprice by product ID.
+         // Repeated before and after external callbacks by commit().
+         return same(quote, this.quote(player, quote.hand));
+      } catch (RuntimeException | LinkageError unavailable) { return false; }
    }
-
-   private boolean validQuote(Player var1, ShulkerBuyback.Quote var2) {
-      if (!this.unchanged(var1, var2)) {
-         return false;
-      }
-      if (!this.currentIdentityEligible(var1, var2)) {
-         return false;
-      }
-
-      Set var3 = this.exclusions(var1);
-      double var4 = this.shop.getShopConfig().isModuleEnabled("sales-tax") ? this.shop.getShopConfig().getSalesTax() / 100.0 : 0.0;
-      if (Double.isFinite(var4) && !(var4 < 0.0) && !(var4 > 1.0)) {
-         for (ShulkerBuyback.Line var7 : var2.lines) {
-            ShopItem var8 = this.product(var1, var7.material);
-            if (var8 != null && var8.getId() == var7.id && !var3.contains(var7.material)) {
-               if (var8.getStockMode() == StockMode.FINITE && var8.getMaxStock() - var8.getCurrentStock() < var7.quantity) {
-                  return false;
-               }
-
-               double var9 = var8.getStockMode() == StockMode.FINITE && var8.isDynamicPricing()
-                  ? this.shop.getPricingService().getFiniteSellMultiplier(var8.getCurrentStock(), var8.getMaxStock(), var7.quantity)
-                  : this.shop.getPricingService().getSellMultiplier(var7.material.name(), var7.quantity);
-               if (Double.isFinite(var9) && !(var9 <= 0.0)) {
-                  BigDecimal var11 = var8.getEffectiveSellPrice(var1, var9);
-                  if (var11 != null && var11.compareTo(var7.unit) == 0) {
-                     BigDecimal var12 = MoneyUtil.round(var11.multiply(BigDecimal.valueOf(var7.quantity)));
-                     BigDecimal var13 = MoneyUtil.tax(var12, BigDecimal.valueOf(var4));
-                     if (var12.compareTo(var7.gross) == 0 && var13.compareTo(var7.tax) == 0 && MoneyUtil.sellerReceives(var12, var13).compareTo(var7.net) == 0) {
-                        continue;
-                     }
-
-                     return false;
-                  }
-
-                  return false;
-               }
-
-               return false;
-            }
-
-            return false;
-         }
-
-         return true;
-      } else {
-         return false;
-      }
-   }
-
    private void open(Player var1, boolean var2) {
       if (!this.allowed(var1)) {
          var1.sendMessage(EditableMessages.text("§e当前无法回收，或有结算待管理员核对", "buyback.open-35b44da0038b"));
@@ -1115,7 +1043,7 @@ public final class ShulkerBuyback implements Listener {
       }
    }
 
-   record Leaf(int outer, int inner, ItemStack stack) {
+   record Leaf(int outer, int inner, ItemStack stack, int id) {
    }
 
    record Line(int id, Material material, int quantity, BigDecimal unit, BigDecimal gross, BigDecimal tax, BigDecimal net) {

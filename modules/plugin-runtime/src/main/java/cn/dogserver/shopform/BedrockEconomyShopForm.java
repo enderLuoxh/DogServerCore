@@ -459,7 +459,7 @@ public final class BedrockEconomyShopForm extends LegacyPluginAdapter implements
          this.openBuyQuantity(var1, var2, var3, var4, 1);
       } else {
          Builder var10000 = SimpleForm.builder().title("§6" + this.name(var3));
-         int var10001 = this.countPlain(var1, var3.getMaterial());
+         int var10001 = cn.dogserver.buyback.SalePlan.count(var1, var3);
          String var10 = var5 ? "\n" + capacityText(this.buyRoom(var1, var3)) : "";
          int var9 = var10001;
          Builder var7 = var10000.content(EditableMessages.format("shop.openItem-33aa7a3b1228", "可出售数量：{0}{1}", new Object[]{var9, var10}));
@@ -616,7 +616,25 @@ public final class BedrockEconomyShopForm extends LegacyPluginAdapter implements
    }
 
    private void confirmSell(Player var1, ShopCategory var2, ShopItem var3, int var4, int var5) {
-      if (var5 < 1 || this.countPlain(var1, var3.getMaterial()) < var5) return;
+      if (var5 < 1 || cn.dogserver.buyback.SalePlan.count(var1, var3) < var5) return;
+      ItemStack confirmedTemplate = saleTemplate(var3);
+      Material confirmedMaterial = var3.getMaterial();
+      BigDecimal confirmedPrice = this.sellPrice(var1, var3, var5);
+      Runnable submit = () -> {
+         if (confirmedMaterial == var3.getMaterial() && java.util.Objects.equals(confirmedTemplate, saleTemplate(var3))
+            && confirmedPrice.compareTo(this.sellPrice(var1, var3, var5)) == 0)
+            this.sell(var1, var2, var3, var4, var5);
+         else var1.sendMessage("§e商品或价格已变化，请重新确认。");
+      };
+      boolean bedrock = false;
+      try { bedrock = FloodgateApi.getInstance().getPlayer(var1.getUniqueId()) != null; }
+      catch (RuntimeException | LinkageError unavailable) { }
+      if (!bedrock) {
+         cn.dogserver.experience.ExperienceMenus.menu(var1, "确认出售", this.name(var3) + " × " + var5 + " / " + this.money(confirmedPrice),
+            List.of("确认出售", "取消"), List.of(Material.LIME_CONCRETE, Material.BARRIER),
+            List.of(submit, () -> var1.closeInventory()));
+         return;
+      }
       BigDecimal var6 = this.sellPrice(var1, var3, var5);
       org.geysermc.cumulus.form.ModalForm.Builder var10002 = ModalForm.builder().title(EditableMessages.text("§e确认出售", "shop.confirmSell-667432ccfdff"));
       String var10003 = this.name(var3);
@@ -630,7 +648,7 @@ public final class BedrockEconomyShopForm extends LegacyPluginAdapter implements
             .button2(EditableMessages.text("§c取消", "shop.confirmSell-1f6905c8f40f"))
             .validResultHandler(var6x -> this.sync(() -> {
                if (var6x.clickedFirst()) {
-                  this.sell(var1, var2, var3, var4, var5);
+                  submit.run();
                } else if (var2 == null) {
                   this.openHeldSell(var1);
                } else {
@@ -820,13 +838,26 @@ public final class BedrockEconomyShopForm extends LegacyPluginAdapter implements
       return new BedrockEconomyShopForm.Delivery(var4, var2);
    }
 
+   private static ItemStack saleTemplate(ShopItem item) {
+      return item.getItemData() == null || item.getItemData().isBlank()
+         ? null : item.getDisplayItem().clone();
+   }
    private void sell(Player var1, ShopCategory var2, ShopItem var3, int var4, int var5) {
-      if (var5 >= 1 && var5 <= 2304 && this.countPlain(var1, var3.getMaterial()) >= var5) {
+      if (!var1.isOnline() || this.shop.getShopItemManager().getItem(var3.getId()) != var3
+         || !var3.isEnabled() || !this.allowed(var1, var3.getPermission())
+         || this.shop.getShopConfig().isBlacklisted(var3.getMaterial())) return;
+      ShopCategory category = this.shop.getCategoryManager().getCategory(var3.getCategoryId());
+      if (category == null || !category.isEnabled() || !this.allowed(var1, category.getPermission())) return;
+      ItemStack expectedTemplate = saleTemplate(var3);
+      Material expectedMaterial = var3.getMaterial();
+      if (var5 >= 1 && var5 <= 2304 && cn.dogserver.buyback.SalePlan.count(var1, var3) >= var5) {
          BigDecimal var6 = this.sellPrice(var1, var3, 1);
          BigDecimal var7 = this.sellPrice(var1, var3, var5);
-         if (!this.removePlain(var1, var3.getMaterial(), var5)) return;
+         if (expectedMaterial != var3.getMaterial() || !java.util.Objects.equals(expectedTemplate, saleTemplate(var3))) return;
+         cn.dogserver.buyback.SalePlan plan = cn.dogserver.buyback.SalePlan.take(var1, var3, var5);
+         if (plan == null) return;
          if (!this.shop.getEconomyProvider().deposit(var1, var7.doubleValue())) {
-            this.give(var1, var3.getMaterial(), var5);
+            plan.restore(var1);
             var1.sendMessage(EditableMessages.text("§c入账失败，物品已退回。", "shop.sell-ddf23625822c"));
             this.reopenAfterShopTradeFailure(var1, var2, var3, var4);
          } else {

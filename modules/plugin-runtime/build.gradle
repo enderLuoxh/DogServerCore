@@ -143,3 +143,19 @@ tasks.register('veinDropRegression', JavaExec) {
     executable = 'D:/Java/25/bin/java.exe'
 }
 check.dependsOn tasks.named('veinDropRegression')
+
+// Keep the menu recording double isolated from all existing regression classpaths.
+sourceSets {
+    templateUiTest {
+        compileClasspath = sourceSets.test.runtimeClasspath
+        runtimeClasspath = output + compileClasspath
+    }
+}
+tasks.named('compileTemplateUiTestJava') { dependsOn testClasses }
+tasks.register('templateSalesRegression', JavaExec) {
+    dependsOn tasks.named('templateUiTestClasses')
+    classpath = sourceSets.templateUiTest.runtimeClasspath
+    mainClass = 'review.TemplateSalesTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('templateSalesRegression')
