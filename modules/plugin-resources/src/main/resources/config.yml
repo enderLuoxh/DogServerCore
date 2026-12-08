@@ -15,6 +15,12 @@ async:
   core-threads: 1
   max-threads: 2
   queue-capacity: 128
+# Matrix placement only. Does not enable the home movement or network exemptions.
+world-placement:
+  bypass-worlds:
+    - survival_world
+    - survival_world_nether
+    - survival_world_the_end
 modules:
   qq-bridge: false
   bedrock-advancements: true
