@@ -1,0 +1,59 @@
+# BedrockCropViewRange - default OFF local candidate.
+#
+# Purpose: only for Bedrock players, reduce the distance at which Farmer's
+# Delight crop display entities are rendered. Java players and every non-crop
+# entity are untouched.
+#
+# Current installed state (verified read-only):
+#   * core Farmer's Delight crops use crops_block.yml -> real blocks, no item
+#     display entities, so the four core entries below are inert today;
+#   * corn_delight / veggiesdelight / rusticdelight use crops_entity.yml ->
+#     item-display entities, so their entries are the ones that take effect.
+# The list includes the core ids so a later, separately reviewed switch to
+# entity mode needs no plugin change.
+#
+# Explicitly NOT in the list: every dumplings_delight crop (vinegar / dumpling
+# add-on is handled elsewhere) and veggiesdelight:bellpepper_crop.
+#
+# Install: drop the built jar in plugins/ and restart. Set enabled: true only
+# after the A/B checklist in REPORT.md has been reviewed on a test server.
+
+enabled: false
+
+# Exact stable CraftEngine block identifiers from the installed packs.
+# Never replace this with a blanket "all item displays" rule.
+crop-ids:
+  - "farmersdelight:cabbages"
+  - "farmersdelight:onions"
+  - "farmersdelight:tomatoes"
+  - "farmersdelight:rice"
+  - "corn_delight:corn_crop"
+  - "veggiesdelight:broccoli_crop"
+  - "veggiesdelight:cauliflower_crop"
+  - "veggiesdelight:turnip_crop"
+  - "veggiesdelight:zucchini_crop"
+  - "veggiesdelight:garlic_crop"
+  - "veggiesdelight:sweet_potato_crop"
+  - "rusticdelight:cotton_crop"
+  - "rusticdelight:coffee_crop"
+
+# Hysteresis, in blocks, measured from the player's feet to the block centre.
+# Appear at near-distance; disappear at far-distance. far-distance must be
+# greater than near-distance.
+near-distance: 16.0
+far-distance: 20.0
+
+# Main scan: only loaded chunks in a square around each Bedrock player.
+# radius 4 = 9x9 chunks = up to 64 blocks, matching CraftEngine's default
+# culling max distance. Set 0? Not allowed: values are clamped to 1..8.
+scan-interval-ticks: 20
+max-chunk-radius: 4
+
+# Hysteresis refresh is cheap: it walks only the wrapped crops of each player.
+hysteresis-interval-ticks: 5
+
+# Hard per-player cap for wrapped crops. 256 is deliberately conservative.
+max-crops-per-player: 256
+
+# Log one line per scan with counters (does not log per-block data).
+debug: false

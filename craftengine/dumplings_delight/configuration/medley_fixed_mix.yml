@@ -1,0 +1,20 @@
+# A single fixed valid mix for clients that cannot enumerate the full tag recipe.
+# Leave the original 3 mid + 2 high + 2 low tagged recipe enabled.
+recipes:
+  dumplings_delight:dumpling_medley_fixed_mix:
+    type: shapeless
+    category: misc
+    unlock_on_join: true
+    ingredients:
+      - dumplings_delight:pork_kelp_boiled_dumpling
+      - dumplings_delight:pork_kelp_boiled_dumpling
+      - dumplings_delight:pork_kelp_boiled_dumpling
+      - dumplings_delight:pork_cabbage_boiled_dumpling
+      - dumplings_delight:pork_cabbage_boiled_dumpling
+      - dumplings_delight:salmon_boiled_dumpling
+      - dumplings_delight:salmon_boiled_dumpling
+      - dumplings_delight:vinegar
+      - minecraft:bowl
+    result:
+      id: dumplings_delight:dumpling_medley
+      count: 1

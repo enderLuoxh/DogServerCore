@@ -1,0 +1,19 @@
+# Vanilla water bottle component must be exact; never accept any potion.
+# Restores the original Forge mod's rice + water bottle -> one vinegar.
+# References existing rice and vinegar IDs in this CraftEngine installation.
+recipes:
+  $$>=1.20.5:
+    dumplings_delight:vinegar:
+      type: shapeless
+      category: misc
+      unlock_on_join: true
+      ingredients:
+        - farmersdelight:rice
+        - items: minecraft:potion
+          predicate:
+            - type: exact
+              component: minecraft:potion_contents
+              value: '(snbt) {potion:"minecraft:water"}'
+      result:
+        id: dumplings_delight:vinegar
+        count: 1

@@ -1,0 +1,438 @@
+placed_features:
+  $$<26.1:
+    # 野生棉花 — 森林群系
+    rusticdelight:patch_wild_cotton:
+      biome:
+        - minecraft:forest
+        - minecraft:flower_forest
+        - minecraft:birch_forest
+        - minecraft:old_growth_birch_forest
+        - minecraft:dark_forest
+      dimension_type:
+        - minecraft:overworld
+      feature:
+        type: 'minecraft:random_patch'
+        config:
+          feature:
+            feature:
+              type: 'minecraft:simple_block'
+              config:
+                to_place:
+                  type: 'craftengine:simple_state_provider'
+                  state:
+                    Name: 'rusticdelight:wild_cotton'
+            placement:
+              - type: 'minecraft:block_predicate_filter'
+                predicate:
+                  type: 'minecraft:all_of'
+                  predicates:
+                    - type: 'minecraft:matching_blocks'
+                      blocks: 'minecraft:air'
+                    - type: 'minecraft:matching_block_tag'
+                      offset: [0, -1, 0]
+                      tag: 'minecraft:dirt'
+          tries: 64
+          xz_spread: 6
+          y_spread: 3
+      placement:
+        - type: 'minecraft:rarity_filter'
+          chance: 70
+        - type: 'minecraft:in_square'
+        - type: 'minecraft:heightmap'
+          heightmap: MOTION_BLOCKING
+
+    # 野生咖啡 — 丛林群系
+    rusticdelight:patch_wild_coffee:
+      biome:
+        - minecraft:jungle
+        - minecraft:sparse_jungle
+        - minecraft:bamboo_jungle
+      dimension_type:
+        - minecraft:overworld
+      feature:
+        type: 'minecraft:random_patch'
+        config:
+          feature:
+            feature:
+              type: 'minecraft:simple_block'
+              config:
+                to_place:
+                  type: 'craftengine:simple_state_provider'
+                  state:
+                    Name: 'rusticdelight:wild_coffee'
+            placement:
+              - type: 'minecraft:block_predicate_filter'
+                predicate:
+                  type: 'minecraft:all_of'
+                  predicates:
+                    - type: 'minecraft:matching_blocks'
+                      blocks: 'minecraft:air'
+                    - type: 'minecraft:matching_block_tag'
+                      offset: [0, -1, 0]
+                      tag: 'minecraft:dirt'
+          tries: 64
+          xz_spread: 6
+          y_spread: 3
+      placement:
+        - type: 'minecraft:rarity_filter'
+          chance: 80
+        - type: 'minecraft:in_square'
+        - type: 'minecraft:heightmap'
+          heightmap: MOTION_BLOCKING
+
+    # 野生甜椒 — 丛林群系 (加权: 普通90%, 淡色5%, 暗色5%)
+    rusticdelight:patch_wild_bell_peppers:
+      biome:
+        - minecraft:jungle
+        - minecraft:sparse_jungle
+        - minecraft:bamboo_jungle
+      dimension_type:
+        - minecraft:overworld
+      feature:
+        type: 'minecraft:random_patch'
+        config:
+          feature:
+            feature:
+              type: 'minecraft:simple_block'
+              config:
+                to_place:
+                  type: 'minecraft:weighted_state_provider'
+                  entries:
+                    - data:
+                        Name: 'rusticdelight:wild_bell_peppers'
+                      weight: 90
+                    - data:
+                        Name: 'rusticdelight:wild_pale_bell_peppers'
+                      weight: 5
+                    - data:
+                        Name: 'rusticdelight:wild_dark_bell_peppers'
+                      weight: 5
+            placement:
+              - type: 'minecraft:block_predicate_filter'
+                predicate:
+                  type: 'minecraft:all_of'
+                  predicates:
+                    - type: 'minecraft:matching_blocks'
+                      blocks: 'minecraft:air'
+                    - type: 'minecraft:matching_block_tag'
+                      offset: [0, -1, 0]
+                      tag: 'minecraft:dirt'
+          tries: 64
+          xz_spread: 6
+          y_spread: 3
+      placement:
+        - type: 'minecraft:rarity_filter'
+          chance: 70
+        - type: 'minecraft:in_square'
+        - type: 'minecraft:heightmap'
+          heightmap: MOTION_BLOCKING
+
+  $$26.1~26.2:
+    # 野生棉花 — 森林群系
+    rusticdelight:patch_wild_cotton:
+      biome:
+        - minecraft:forest
+        - minecraft:flower_forest
+        - minecraft:birch_forest
+        - minecraft:old_growth_birch_forest
+        - minecraft:dark_forest
+      dimension_type:
+        - minecraft:overworld
+      feature:
+        type: 'minecraft:simple_block'
+        config:
+          to_place:
+            type: 'minecraft:rule_based_state_provider'
+            rules:
+              - if_true:
+                  type: 'minecraft:all_of'
+                  predicates:
+                    - type: 'minecraft:matching_blocks'
+                      blocks: 'minecraft:air'
+                    - type: 'minecraft:matching_block_tag'
+                      offset: [0, -1, 0]
+                      tag: 'minecraft:dirt'
+                then:
+                  type: 'minecraft:simple_state_provider'
+                  state:
+                    Name: 'rusticdelight:wild_cotton'
+      placement:
+        - type: 'minecraft:rarity_filter'
+          chance: 70
+        - type: 'minecraft:in_square'
+        - type: 'minecraft:heightmap'
+          heightmap: MOTION_BLOCKING
+        - type: 'minecraft:count'
+          count: 64
+        - type: 'minecraft:random_offset'
+          xz_spread:
+            type: 'minecraft:trapezoid'
+            max: 6
+            min: -6
+            plateau: 0
+          y_spread:
+            type: 'minecraft:trapezoid'
+            max: 3
+            min: -3
+            plateau: 0
+
+    # 野生咖啡 — 丛林群系
+    rusticdelight:patch_wild_coffee:
+      biome:
+        - minecraft:jungle
+        - minecraft:sparse_jungle
+        - minecraft:bamboo_jungle
+      dimension_type:
+        - minecraft:overworld
+      feature:
+        type: 'minecraft:simple_block'
+        config:
+          to_place:
+            type: 'minecraft:rule_based_state_provider'
+            rules:
+              - if_true:
+                  type: 'minecraft:all_of'
+                  predicates:
+                    - type: 'minecraft:matching_blocks'
+                      blocks: 'minecraft:air'
+                    - type: 'minecraft:matching_block_tag'
+                      offset: [0, -1, 0]
+                      tag: 'minecraft:dirt'
+                then:
+                  type: 'minecraft:simple_state_provider'
+                  state:
+                    Name: 'rusticdelight:wild_coffee'
+      placement:
+        - type: 'minecraft:rarity_filter'
+          chance: 80
+        - type: 'minecraft:in_square'
+        - type: 'minecraft:heightmap'
+          heightmap: MOTION_BLOCKING
+        - type: 'minecraft:count'
+          count: 64
+        - type: 'minecraft:random_offset'
+          xz_spread:
+            type: 'minecraft:trapezoid'
+            max: 6
+            min: -6
+            plateau: 0
+          y_spread:
+            type: 'minecraft:trapezoid'
+            max: 3
+            min: -3
+            plateau: 0
+
+    # 野生甜椒 — 丛林群系 (加权: 普通90%, 淡色5%, 暗色5%)
+    rusticdelight:patch_wild_bell_peppers:
+      biome:
+        - minecraft:jungle
+        - minecraft:sparse_jungle
+        - minecraft:bamboo_jungle
+      dimension_type:
+        - minecraft:overworld
+      feature:
+        type: 'minecraft:simple_block'
+        config:
+          to_place:
+            type: 'minecraft:weighted_state_provider'
+            entries:
+              - data:
+                  Name: 'rusticdelight:wild_bell_peppers'
+                weight: 90
+              - data:
+                  Name: 'rusticdelight:wild_pale_bell_peppers'
+                weight: 5
+              - data:
+                  Name: 'rusticdelight:wild_dark_bell_peppers'
+                weight: 5
+      placement:
+        - type: 'minecraft:rarity_filter'
+          chance: 70
+        - type: 'minecraft:in_square'
+        - type: 'minecraft:count'
+          count: 64
+        - type: 'minecraft:random_offset'
+          xz_spread:
+            type: 'minecraft:trapezoid'
+            max: 6
+            min: -6
+            plateau: 0
+          y_spread: 0
+        - type: 'minecraft:heightmap'
+          heightmap: MOTION_BLOCKING_NO_LEAVES
+        - type: 'minecraft:block_predicate_filter'
+          predicate:
+            type: 'minecraft:all_of'
+            predicates:
+              - type: 'minecraft:matching_blocks'
+                blocks: 'minecraft:air'
+              - type: 'minecraft:any_of'
+                predicates:
+                  - type: 'minecraft:matching_block_tag'
+                    offset: [0, -1, 0]
+                    tag: 'minecraft:dirt'
+                  - type: 'minecraft:matching_blocks'
+                    offset: [0, -1, 0]
+                    blocks: ['minecraft:grass_block', 'minecraft:podzol', 'minecraft:mycelium']
+        - type: 'minecraft:biome'
+
+  $$>=26.3:
+    # 野生棉花 — 森林群系
+    rusticdelight:patch_wild_cotton:
+      biome:
+        - minecraft:forest
+        - minecraft:flower_forest
+        - minecraft:birch_forest
+        - minecraft:old_growth_birch_forest
+        - minecraft:dark_forest
+      dimension_type:
+        - minecraft:overworld
+      feature:
+        type: 'minecraft:simple_block'
+        to_place:
+          type: 'minecraft:rule_based'
+          rules:
+            - if_true:
+                type: 'minecraft:all_of'
+                predicates:
+                  - type: 'minecraft:matching_blocks'
+                    blocks: 'minecraft:air'
+                  - type: 'minecraft:matching_block_tag'
+                    offset: [0, -1, 0]
+                    tag: 'minecraft:dirt'
+              then:
+                type: 'minecraft:simple'
+                state:
+                  id: 'rusticdelight:wild_cotton'
+      placement:
+        - type: 'minecraft:rarity_filter'
+          chance: 70
+        - type: 'minecraft:in_square'
+        - type: 'minecraft:heightmap'
+          heightmap: MOTION_BLOCKING
+        - type: 'minecraft:count'
+          count: 64
+        - type: 'minecraft:offset'
+          x:
+            type: 'minecraft:trapezoid'
+            max: 6
+            min: -6
+            plateau: 0
+          y:
+            type: 'minecraft:trapezoid'
+            max: 3
+            min: -3
+            plateau: 0
+          z:
+            type: 'minecraft:trapezoid'
+            max: 6
+            min: -6
+            plateau: 0
+
+    # 野生咖啡 — 丛林群系
+    rusticdelight:patch_wild_coffee:
+      biome:
+        - minecraft:jungle
+        - minecraft:sparse_jungle
+        - minecraft:bamboo_jungle
+      dimension_type:
+        - minecraft:overworld
+      feature:
+        type: 'minecraft:simple_block'
+        to_place:
+          type: 'minecraft:rule_based'
+          rules:
+            - if_true:
+                type: 'minecraft:all_of'
+                predicates:
+                  - type: 'minecraft:matching_blocks'
+                    blocks: 'minecraft:air'
+                  - type: 'minecraft:matching_block_tag'
+                    offset: [0, -1, 0]
+                    tag: 'minecraft:dirt'
+              then:
+                type: 'minecraft:simple'
+                state:
+                  id: 'rusticdelight:wild_coffee'
+      placement:
+        - type: 'minecraft:rarity_filter'
+          chance: 80
+        - type: 'minecraft:in_square'
+        - type: 'minecraft:heightmap'
+          heightmap: MOTION_BLOCKING
+        - type: 'minecraft:count'
+          count: 64
+        - type: 'minecraft:offset'
+          x:
+            type: 'minecraft:trapezoid'
+            max: 6
+            min: -6
+            plateau: 0
+          y:
+            type: 'minecraft:trapezoid'
+            max: 3
+            min: -3
+            plateau: 0
+          z:
+            type: 'minecraft:trapezoid'
+            max: 6
+            min: -6
+            plateau: 0
+
+    # 野生甜椒 — 丛林群系 (加权: 普通90%, 淡色5%, 暗色5%)
+    rusticdelight:patch_wild_bell_peppers:
+      biome:
+        - minecraft:jungle
+        - minecraft:sparse_jungle
+        - minecraft:bamboo_jungle
+      dimension_type:
+        - minecraft:overworld
+      feature:
+        type: 'minecraft:simple_block'
+        to_place:
+          type: 'minecraft:weighted'
+          entries:
+            - data:
+                id: 'rusticdelight:wild_bell_peppers'
+              weight: 90
+            - data:
+                id: 'rusticdelight:wild_pale_bell_peppers'
+              weight: 5
+            - data:
+                id: 'rusticdelight:wild_dark_bell_peppers'
+              weight: 5
+      placement:
+        - type: 'minecraft:rarity_filter'
+          chance: 70
+        - type: 'minecraft:in_square'
+        - type: 'minecraft:count'
+          count: 64
+        - type: 'minecraft:offset'
+          x:
+            type: 'minecraft:trapezoid'
+            max: 6
+            min: -6
+            plateau: 0
+          y: 0
+          z:
+            type: 'minecraft:trapezoid'
+            max: 6
+            min: -6
+            plateau: 0
+        - type: 'minecraft:heightmap'
+          heightmap: MOTION_BLOCKING_NO_LEAVES
+        - type: 'minecraft:block_predicate_filter'
+          predicate:
+            type: 'minecraft:all_of'
+            predicates:
+              - type: 'minecraft:matching_blocks'
+                blocks: 'minecraft:air'
+              - type: 'minecraft:any_of'
+                predicates:
+                  - type: 'minecraft:matching_block_tag'
+                    offset: [0, -1, 0]
+                    tag: 'minecraft:dirt'
+                  - type: 'minecraft:matching_blocks'
+                    offset: [0, -1, 0]
+                    blocks: ['minecraft:grass_block', 'minecraft:podzol', 'minecraft:mycelium']
+        - type: 'minecraft:biome'

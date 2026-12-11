@@ -1,0 +1,14 @@
+name: BedrockCropViewRange
+version: "0.1.0"
+main: dev.dsh.bedrockcropview.BedrockCropViewRangePlugin
+api-version: "1.20"
+load: POSTWORLD
+description: Shortens the view range of Farmer's Delight crop display entities for Bedrock players only.
+authors:
+  - DSH local candidate
+dependencies:
+  server:
+    CraftEngine:
+      load: AFTER
+      required: true
+      join-classpath: true

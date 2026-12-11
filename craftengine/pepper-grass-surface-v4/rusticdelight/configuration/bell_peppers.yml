@@ -1,0 +1,453 @@
+config_factory#bell_pepper_crates:
+  instances:
+    - color: green
+    - color: yellow
+    - color: red
+    - color: orange
+    - color: white
+    - color: pink
+    - color: blue
+    - color: purple
+    - color: black
+  blueprint:
+    blocks:
+      rusticdelight:bell_pepper_${color}_crate:
+        loot:
+          template: default:loot_table/self
+        settings:
+          hardness: 2
+          resistance: 3
+          burnable: true
+          burn_chance: 5
+          fire_spread_chance: 20
+          instrument: bass
+          map_color: 13
+          is_suffocating: true
+          is_redstone_conductor: true
+          tags:
+            - minecraft:mineable/axe
+          sounds: { break: minecraft:block.wood.break, fall: minecraft:block.wood.fall, hit: minecraft:block.wood.hit, place: minecraft:block.wood.place, step: minecraft:block.wood.step }
+        state:
+          auto_state: solid
+          model: { path: "rusticdelight:block/bell_pepper_${color}_crate" }
+      rusticdelight:bell_pepper_${color}_block:
+        loot:
+          template: default:loot_table/self
+        settings:
+          hardness: 1
+          resistance: 1
+          is_suffocating: true
+          is_redstone_conductor: true
+          tags:
+            - minecraft:mineable/axe
+          sounds: { break: minecraft:block.wood.break, fall: minecraft:block.wood.fall, hit: minecraft:block.wood.hit, place: minecraft:block.wood.place, step: minecraft:block.wood.step }
+        state:
+          auto_state: solid
+          model: { path: "rusticdelight:block/bell_pepper_${color}_block" }
+    items:
+      rusticdelight:bell_pepper_${color}_crate:
+        material: minecraft:paper
+        data: { item_name: "<!i><lang:block.rusticdelight.bell_pepper_${color}_crate>" }
+        behavior:
+          - type: block_item
+            block: rusticdelight:bell_pepper_${color}_crate
+        model: "rusticdelight:block/bell_pepper_${color}_crate"
+      rusticdelight:bell_pepper_${color}_block:
+        material: minecraft:paper
+        data: { item_name: "<!i><lang:block.rusticdelight.bell_pepper_${color}_block>" }
+        behavior:
+          - type: block_item
+            block: rusticdelight:bell_pepper_${color}_block
+          - type: compostable_item
+            chance: 0.65
+        settings:
+          compost_probability: 0.65
+        model: "rusticdelight:block/bell_pepper_${color}_block"
+
+blocks:
+  rusticdelight:bell_pepper_seeds_bag:
+    loot:
+      template: default:loot_table/self
+    settings:
+      hardness: 0.8
+      resistance: 0.8
+      is_suffocating: true
+      is_redstone_conductor: true
+      sounds: { break: minecraft:block.wool.break, fall: minecraft:block.wool.fall, hit: minecraft:block.wool.hit, place: minecraft:block.wool.place, step: minecraft:block.wool.step }
+    state:
+      auto_state: solid
+      model: { path: rusticdelight:block/bell_pepper_seeds_bag }
+  rusticdelight:pale_bell_pepper_seeds_bag:
+    loot:
+      template: default:loot_table/self
+    settings:
+      hardness: 0.8
+      resistance: 0.8
+      is_suffocating: true
+      is_redstone_conductor: true
+      sounds: { break: minecraft:block.wool.break, fall: minecraft:block.wool.fall, hit: minecraft:block.wool.hit, place: minecraft:block.wool.place, step: minecraft:block.wool.step }
+    state:
+      auto_state: solid
+      model: { path: rusticdelight:block/pale_bell_pepper_seeds_bag }
+  rusticdelight:dark_bell_pepper_seeds_bag:
+    loot:
+      template: default:loot_table/self
+    settings:
+      hardness: 0.8
+      resistance: 0.8
+      is_suffocating: true
+      is_redstone_conductor: true
+      sounds: { break: minecraft:block.wool.break, fall: minecraft:block.wool.fall, hit: minecraft:block.wool.hit, place: minecraft:block.wool.place, step: minecraft:block.wool.step }
+    state:
+      auto_state: solid
+      model: { path: rusticdelight:block/dark_bell_pepper_seeds_bag }
+  # 野生甜椒
+  rusticdelight:wild_bell_peppers:
+    behavior:
+      type: bush_block
+      stackable: false
+      bottom_block_tags:
+        - minecraft:dirt
+      bottom_blocks:
+        - minecraft:grass_block
+        - minecraft:podzol
+        - minecraft:mycelium
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: rusticdelight:bell_pepper_seeds
+              functions:
+                - type: explosion_decay
+    settings:
+      hardness: 0
+      resistance: 0
+      is_suffocating: false
+      is_redstone_conductor: false
+      push_reaction: destroy
+      map_color: 7
+      tags: [minecraft:sword_efficient, minecraft:flowers]
+      burnable: true
+      burn_chance: 60
+      fire_spread_chance: 100
+      sounds: { break: minecraft:block.grass.break, fall: minecraft:block.grass.fall, hit: minecraft:block.grass.hit, place: minecraft:block.grass.place, step: minecraft:block.grass.step }
+    state:
+      auto_state: higher_tripwire
+      model: { path: rusticdelight:block/wild_bell_peppers }
+  rusticdelight:wild_pale_bell_peppers:
+    behavior:
+      type: bush_block
+      stackable: false
+      bottom_block_tags:
+        - minecraft:dirt
+      bottom_blocks:
+        - minecraft:grass_block
+        - minecraft:podzol
+        - minecraft:mycelium
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: rusticdelight:pale_bell_pepper_seeds
+              functions:
+                - type: explosion_decay
+    settings:
+      hardness: 0
+      resistance: 0
+      is_suffocating: false
+      is_redstone_conductor: false
+      push_reaction: destroy
+      map_color: 7
+      tags: [minecraft:sword_efficient, minecraft:flowers]
+      burnable: true
+      burn_chance: 60
+      fire_spread_chance: 100
+      sounds: { break: minecraft:block.grass.break, fall: minecraft:block.grass.fall, hit: minecraft:block.grass.hit, place: minecraft:block.grass.place, step: minecraft:block.grass.step }
+    state:
+      auto_state: higher_tripwire
+      model: { path: rusticdelight:block/wild_pale_bell_peppers }
+  rusticdelight:wild_dark_bell_peppers:
+    behavior:
+      type: bush_block
+      stackable: false
+      bottom_block_tags:
+        - minecraft:dirt
+      bottom_blocks:
+        - minecraft:grass_block
+        - minecraft:podzol
+        - minecraft:mycelium
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: rusticdelight:dark_bell_pepper_seeds
+              functions:
+                - type: explosion_decay
+    settings:
+      hardness: 0
+      resistance: 0
+      is_suffocating: false
+      is_redstone_conductor: false
+      push_reaction: destroy
+      map_color: 7
+      tags: [minecraft:sword_efficient, minecraft:flowers]
+      burnable: true
+      burn_chance: 60
+      fire_spread_chance: 100
+      sounds: { break: minecraft:block.grass.break, fall: minecraft:block.grass.fall, hit: minecraft:block.grass.hit, place: minecraft:block.grass.place, step: minecraft:block.grass.step }
+    state:
+      auto_state: higher_tripwire
+      model: { path: rusticdelight:block/wild_dark_bell_peppers }
+
+items:
+  rusticdelight:bell_pepper_seeds_bag:
+    material: minecraft:paper
+    data: { item_name: <!i><lang:block.rusticdelight.bell_pepper_seeds_bag> }
+    behavior:
+      - type: block_item
+        block: rusticdelight:bell_pepper_seeds_bag
+    model: rusticdelight:block/bell_pepper_seeds_bag
+  rusticdelight:pale_bell_pepper_seeds_bag:
+    material: minecraft:paper
+    data: { item_name: <!i><lang:block.rusticdelight.pale_bell_pepper_seeds_bag> }
+    behavior:
+      - type: block_item
+        block: rusticdelight:pale_bell_pepper_seeds_bag
+    model: rusticdelight:block/pale_bell_pepper_seeds_bag
+  rusticdelight:dark_bell_pepper_seeds_bag:
+    material: minecraft:paper
+    data: { item_name: <!i><lang:block.rusticdelight.dark_bell_pepper_seeds_bag> }
+    behavior:
+      - type: block_item
+        block: rusticdelight:dark_bell_pepper_seeds_bag
+    model: rusticdelight:block/dark_bell_pepper_seeds_bag
+  rusticdelight:wild_bell_peppers:
+    material: minecraft:cocoa_beans
+    data: { item_name: <!i><lang:block.rusticdelight.wild_bell_peppers> }
+    behavior:
+      - type: block_item
+        block: rusticdelight:wild_bell_peppers
+      - type: compostable_item
+        chance: 0.65
+    settings:
+      compost_probability: 0.65
+    model: rusticdelight:item/wild_bell_peppers
+  rusticdelight:wild_pale_bell_peppers:
+    material: minecraft:cocoa_beans
+    data: { item_name: <!i><lang:block.rusticdelight.wild_pale_bell_peppers> }
+    behavior:
+      - type: block_item
+        block: rusticdelight:wild_pale_bell_peppers
+      - type: compostable_item
+        chance: 0.65
+    settings:
+      compost_probability: 0.65
+    model: rusticdelight:item/wild_pale_bell_peppers
+  rusticdelight:wild_dark_bell_peppers:
+    material: minecraft:cocoa_beans
+    data: { item_name: <!i><lang:block.rusticdelight.wild_dark_bell_peppers> }
+    behavior:
+      - type: block_item
+        block: rusticdelight:wild_dark_bell_peppers
+      - type: compostable_item
+        chance: 0.65
+    settings:
+      compost_probability: 0.65
+    model: rusticdelight:item/wild_dark_bell_peppers
+
+  rusticdelight:bell_pepper_soup:
+    material: minecraft:golden_carrot
+    model: rusticdelight:item/bell_pepper_soup
+    settings:
+      craft_remainder: bowl
+    data:
+      item_name: <!i><lang:item.rusticdelight.bell_pepper_soup>
+      lore:
+        - content:
+          - "<!i><blue><lang:potion.withDuration:'<lang:effect.farmersdelight.nourishment>':'03:00'></blue>"
+      $$>=1.20.5:
+        minecraft:max_stack_size: 16
+        minecraft:use_remainder:
+          id: minecraft:bowl
+        food:
+          nutrition: 6
+          saturation: 7.2
+    events:
+      - on: consume
+        functions:
+          - type: papersdelight:nourishment_effect
+            duration: 3600
+
+  rusticdelight:bell_pepper_pasta:
+    material: minecraft:golden_carrot
+    model: rusticdelight:item/bell_pepper_pasta
+    settings:
+      craft_remainder: bowl
+    data:
+      item_name: <!i><lang:item.rusticdelight.bell_pepper_pasta>
+      lore:
+        - content:
+          - "<!i><blue><lang:potion.withDuration:'<lang:effect.farmersdelight.nourishment>':'03:00'></blue>"
+      $$>=1.20.5:
+        minecraft:max_stack_size: 16
+        minecraft:use_remainder:
+          id: minecraft:bowl
+        food:
+          nutrition: 12
+          saturation: 19.2
+    events:
+      - on: consume
+        functions:
+          - type: papersdelight:nourishment_effect
+            duration: 3600
+
+  # 种子
+  rusticdelight:bell_pepper_seeds:
+    material: minecraft:paper
+    model: rusticdelight:item/bell_pepper_seeds
+    data:
+      item_name: <!i><lang:item.rusticdelight.bell_pepper_seeds>
+    behavior:
+      - type: block_item
+        block: rusticdelight:bell_peppers_crop
+      - type: compostable_item
+        chance: 0.3
+    settings:
+      compost_probability: 0.3
+
+  rusticdelight:pale_bell_pepper_seeds:
+    material: minecraft:paper
+    model: rusticdelight:item/pale_bell_pepper_seeds
+    data:
+      item_name: <!i><lang:item.rusticdelight.pale_bell_pepper_seeds>
+    behavior:
+      - type: block_item
+        block: rusticdelight:pale_bell_peppers_crop
+      - type: compostable_item
+        chance: 0.3
+    settings:
+      compost_probability: 0.3
+
+  rusticdelight:dark_bell_pepper_seeds:
+    material: minecraft:paper
+    model: rusticdelight:item/dark_bell_pepper_seeds
+    data:
+      item_name: <!i><lang:item.rusticdelight.dark_bell_pepper_seeds>
+    behavior:
+      - type: block_item
+        block: rusticdelight:dark_bell_peppers_crop
+      - type: compostable_item
+        chance: 0.3
+    settings:
+      compost_probability: 0.3
+
+
+config_factory#bell_peppers:
+  instances:
+    - color: green
+      pepper_cmd: 115316
+      stuffed_cmd: 115325
+    - color: yellow
+      pepper_cmd: 115317
+      stuffed_cmd: 115326
+    - color: red
+      pepper_cmd: 115311
+      stuffed_cmd: 115313
+    - color: orange
+      pepper_cmd: 115318
+      stuffed_cmd: 115327
+    - color: white
+      pepper_cmd: 115319
+      stuffed_cmd: 115328
+    - color: pink
+      pepper_cmd: 115320
+      stuffed_cmd: 115329
+    - color: blue
+      pepper_cmd: 115321
+      stuffed_cmd: 115330
+    - color: purple
+      pepper_cmd: 115312
+      stuffed_cmd: 115331
+    - color: black
+      pepper_cmd: 115322
+      stuffed_cmd: 115332
+  blueprint:
+    items:
+      # 甜椒
+      rusticdelight:bell_pepper_${color}:
+        material: minecraft:bread
+        custom_model_data: ${pepper_cmd}
+        model: rusticdelight:item/bell_pepper_${color}
+        data:
+          item_name: <!i><lang:item.rusticdelight.bell_pepper_${color}>
+          $$>=1.20.5:
+            food:
+              nutrition: 2
+              saturation: 0.8
+        behavior:
+          - type: compostable_item
+            chance: 0.65
+        settings:
+          compost_probability: 0.65
+          tags:
+            - "berwinandchewin:foods/pizza_topping"
+            - "c:foods/vegetable"
+      # 烤甜椒
+      rusticdelight:roasted_bell_pepper_${color}:
+        material: minecraft:golden_carrot
+        model: rusticdelight:item/roasted_bell_pepper_${color}
+        data:
+          item_name: <!i><lang:item.rusticdelight.roasted_bell_pepper_${color}>
+          $$>=1.20.5:
+            food:
+              nutrition: 5
+              saturation: 8
+      # 甜椒片
+      rusticdelight:bell_pepper_slice_${color}:
+        material: minecraft:golden_carrot
+        model: rusticdelight:item/bell_pepper_slice_${color}
+        data:
+          item_name: <!i><lang:item.rusticdelight.bell_pepper_slice_${color}>
+          $$>=1.20.5:
+            food:
+              nutrition: 1
+              saturation: 0.2
+        behavior:
+          - type: compostable_item
+            chance: 0.5
+        settings:
+          compost_probability: 0.5
+      # 烤甜椒片
+      rusticdelight:roasted_bell_pepper_slice_${color}:
+        material: minecraft:golden_carrot
+        model: rusticdelight:item/roasted_bell_pepper_slice_${color}
+        data:
+          item_name: <!i><lang:item.rusticdelight.roasted_bell_pepper_slice_${color}>
+          $$>=1.20.5:
+            food:
+              nutrition: 3
+              saturation: 3.6
+      # 甜椒卷
+      rusticdelight:bell_pepper_roll_${color}:
+        material: minecraft:golden_carrot
+        model: rusticdelight:item/bell_pepper_roll_${color}
+        data:
+          item_name: <!i><lang:item.rusticdelight.bell_pepper_roll_${color}>
+          $$>=1.20.5:
+            food:
+              nutrition: 7
+              saturation: 11.2
+      # 馅甜椒
+      rusticdelight:stuffed_bell_pepper_${color}:
+        material: minecraft:golden_carrot
+        custom_model_data: ${stuffed_cmd}
+        model: rusticdelight:item/stuffed_bell_pepper_${color}
+        data:
+          item_name: <!i><lang:item.rusticdelight.stuffed_bell_pepper_${color}>
+          $$>=1.20.5:
+            food:
+              nutrition: 10
+              saturation: 14
