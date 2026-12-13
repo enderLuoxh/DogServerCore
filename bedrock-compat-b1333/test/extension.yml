@@ -1,0 +1,6 @@
+id: localsoundprobe
+name: LocalSoundProbe
+main: local.SoundProbe
+api: '2.12.1'
+version: '1'
+authors: [Local]
