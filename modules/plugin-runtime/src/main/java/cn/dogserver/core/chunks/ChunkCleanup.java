@@ -257,6 +257,13 @@ final class ChunkCleanup {
                 if (world == null || !world.getUID().equals(entry.getValue().uid())
                         || !world.getWorldFolder().toPath().equals(entry.getValue().folder())) {
                     problems.add("Reload identity/folder failed: " + entry.getKey());
+                } else if (Bukkit.getPluginManager().isPluginEnabled("Residence")) {
+                    try {
+                        ResidenceWorldReferences.refresh(world, plugin.getLogger());
+                    } catch (RuntimeException | LinkageError e) {
+                        // Residence is optional. Keep the existing world reload/entry policy.
+                        plugin.getLogger().log(Level.WARNING, "[区块维护] Residence world refresh failed: " + entry.getKey(), e);
+                    }
                 }
             } catch (RuntimeException e) {
                 problems.add("Reload failed: " + entry.getKey() + ": " + e.getMessage());
