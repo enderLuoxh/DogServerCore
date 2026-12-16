@@ -108,7 +108,14 @@ public final class MenuClockModule extends AbstractModule implements Listener {
    @EventHandler
    public void onWorldChanged(PlayerChangedWorldEvent var1) {
       Player var2 = var1.getPlayer();
-      boolean var3 = this.excludedWorld(var1.getFrom().getName()) || this.excludedWorld(var2.getWorld().getName());
+      World destination = var2.getWorld();
+      boolean enteringActivity = isActivityWorld(destination);
+      boolean var3 = this.excludedWorld(var1.getFrom()) || this.excludedWorld(destination);
+      if (enteringActivity) {
+         this.removeActivityMenuClocks(var2);
+         // Run once again after inventory/world transition hooks have restored the destination inventory.
+         this.plugin.getServer().getScheduler().runTask(this.plugin, () -> this.ensureClock(var2));
+      }
       if (var3) {
          this.worldChangeSuppressedUntil.put(var2.getUniqueId(), System.currentTimeMillis() + 4000L);
       }
@@ -230,7 +237,7 @@ public final class MenuClockModule extends AbstractModule implements Listener {
    private void restoreHiddenClocks(Player var1) {
       Map<Integer, ItemStack> var2 = this.hiddenClocks.remove(var1.getUniqueId());
       if (var2 != null && var1.isOnline()) {
-         if (!this.excludedWorld(var1.getWorld().getName()) && !this.plugin.warzone().hasActiveSession(var1)) {
+         if (!this.excludedWorld(var1.getWorld()) && !this.plugin.warzone().hasActiveSession(var1)) {
             var2.forEach((var1x, var2x) -> {
                ItemStack var3 = (ItemStack) (var1.getInventory().getItem(var1x));
                if (var3 != null && !var3.getType().isAir()) {
@@ -249,11 +256,15 @@ public final class MenuClockModule extends AbstractModule implements Listener {
    }
 
    private void ensureClock(Player var1) {
+      if (var1.isOnline() && isActivityWorld(var1.getWorld())) {
+         this.removeActivityMenuClocks(var1);
+         return;
+      }
       if (var1.isOnline() && !this.hiddenClocks.containsKey(var1.getUniqueId())) {
-         if (!this.excludedWorld(var1.getWorld().getName()) && !this.plugin.warzone().hasActiveSession(var1) && !this.hasWarzoneClock(var1)) {
+         if (!this.excludedWorld(var1.getWorld()) && !this.plugin.warzone().hasActiveSession(var1) && !this.hasWarzoneClock(var1)) {
             if (System.currentTimeMillis() >= this.worldChangeSuppressedUntil.getOrDefault(var1.getUniqueId(), 0L)) {
                this.removeLegacyClock(var1);
-               if (this.excludedWorld(var1.getWorld().getName())) {
+               if (this.excludedWorld(var1.getWorld())) {
                   this.removeCoreClocks(var1);
                } else if (!this.deduplicateAndHasClock(var1)) {
                   ItemStack var2 = new ItemStack(Material.CLOCK);
@@ -286,11 +297,32 @@ public final class MenuClockModule extends AbstractModule implements Listener {
       }
    }
 
-   private boolean excludedWorld(String var1) {
-      World var2 = this.plugin.getServer().getWorld(var1);
-      return var2 != null && this.plugin.warzone().isWarzoneWorld(var2)
-         ? true
-         : this.plugin.getConfig().getStringList("menu-clock.excluded-worlds").stream().anyMatch(var1x -> var1x.equalsIgnoreCase(var1));
+   private boolean excludedWorld(World world) {
+      return isActivityWorld(world)
+         || this.plugin.warzone().isWarzoneWorld(world)
+         || this.plugin.getConfig().getStringList("menu-clock.excluded-worlds").stream()
+            .anyMatch(name -> name.equalsIgnoreCase(world.getName()));
+   }
+
+   private static boolean isActivityWorld(World world) {
+      return isActivityWorldId(world.getName()) || isActivityWorldId(world.getKey().getKey());
+   }
+
+   static boolean isActivityWorldId(String id) {
+      if (id == null) return false;
+      String path = id.toLowerCase(Locale.ROOT);
+      int namespace = path.indexOf(':');
+      if (namespace >= 0) path = path.substring(namespace + 1);
+      return path.startsWith("dog_saturday_") || path.startsWith("dogarena_room_") || path.startsWith("dogbedwars_room_");
+   }
+
+   private void removeActivityMenuClocks(Player player) {
+      this.removeLegacyClock(player);
+      this.removeCoreClocks(player);
+      ItemStack cursor = player.getItemOnCursor();
+      if (this.isMenuClock(cursor) || this.isLegacyClock(cursor)) {
+         player.setItemOnCursor(null);
+      }
    }
 
    private boolean hasWarzoneClock(Player var1) {
@@ -349,14 +381,15 @@ public final class MenuClockModule extends AbstractModule implements Listener {
       ItemStack[] var2 = var1.getInventory().getContents();
 
       for (int var3 = 0; var3 < var2.length; var3++) {
-         ItemStack var4 = var2[var3];
-         if (var4 != null
-            && var4.getType() == Material.CLOCK
-            && var4.hasItemMeta()
-            && var4.getItemMeta().getPersistentDataContainer().has(this.legacyClockKey, PersistentDataType.BYTE)) {
+         if (this.isLegacyClock(var2[var3])) {
             var1.getInventory().setItem(var3, null);
          }
       }
+   }
+
+   private boolean isLegacyClock(ItemStack item) {
+      return item != null && item.getType() == Material.CLOCK && item.hasItemMeta()
+         && item.getItemMeta().getPersistentDataContainer().has(this.legacyClockKey, PersistentDataType.BYTE);
    }
 
    private boolean isMenuClock(ItemStack var1) {

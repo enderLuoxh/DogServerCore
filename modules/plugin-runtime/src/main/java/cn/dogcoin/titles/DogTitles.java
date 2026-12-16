@@ -32,6 +32,7 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -43,6 +44,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.geysermc.cumulus.form.SimpleForm;
@@ -55,6 +57,9 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
    private static final int TITLE_PREFIX_PRIORITY = 120;
    private static final long PERMANENT_OWNERSHIP = -1L;
    private static final String LIMITED_MENU_TITLE = "&d&l限定永久称号";
+   private static final List<String> FOOT_TRAVEL_TITLES = List.of(
+      "achievement_foot_travel_1", "achievement_foot_travel_2", "achievement_foot_travel"
+   );
    private Economy economy;
    private LuckPerms luckPerms;
    private PlaceholderExpansion placeholderExpansion;
@@ -75,6 +80,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
    public void onEnable() {
       this.saveDefaultConfig();
       this.getConfig().options().copyDefaults(true);
+      applyFootTravelTitles(this.getConfig());
       this.saveConfig();
       this.removeAnniversaryTitleOnce();
       this.purgeUnverifiedPermanentOwnerships();
@@ -253,6 +259,8 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
                   return true;
                } else if (var3.equals("reload")) {
                   this.reloadConfig();
+                  applyFootTravelTitles(this.getConfig());
+                  this.saveConfig();
                   this.purgeUnverifiedPermanentOwnerships();
                   this.getServer().getOnlinePlayers().forEach(this::syncSelectedTitle);
                   var1.sendMessage("称号配置已重载，Java与基岩菜单内容已同步更新。");
@@ -466,6 +474,21 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
       }
    }
 
+   private static void applyFootTravelTitles(FileConfiguration configuration) {
+      // Bukkit getters with explicit fallbacks skip defaults; materialize the definitions.
+      var defaults = configuration.getDefaults();
+      for (String id : FOOT_TRAVEL_TITLES) {
+         String path = "titles." + id;
+         var definition = defaults == null ? null : defaults.getConfigurationSection(path);
+         if (definition == null || definition.getString("unlock-hint", "").isBlank()) {
+            throw new IllegalStateException("Missing built-in achievement title: " + id);
+         }
+         definition.getValues(false).forEach((field, value) -> configuration.set(path + "." + field, value));
+         configuration.set(path + ".price", null);
+         configuration.set(path + ".duration-days", null);
+      }
+   }
+
    private int nextMenuOrder() {
       return this.titleKeys().stream().mapToInt(var1 -> this.getConfig().getInt("titles." + var1 + ".menu-order", 0)).max().orElse(0) + 10;
    }
@@ -508,9 +531,19 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
          var3 = Material.NAME_TAG;
       }
 
-      ArrayList var4 = new ArrayList();
-      if (this.isActiveReadOnly(var1.getUniqueId(), var2)) {
-         var4.add("&a已拥有 · " + this.remaining(var1.getUniqueId(), var2));
+      ItemStack item = this.menuItem(var3, this.display(var2), this.titleLore(var1.getUniqueId(), var2));
+      if (FOOT_TRAVEL_TITLES.contains(var2)) {
+         ItemMeta meta = item.getItemMeta();
+         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+         item.setItemMeta(meta);
+      }
+      return item;
+   }
+
+   private List<String> titleLore(UUID player, String var2) {
+      ArrayList<String> var4 = new ArrayList<>();
+      if (this.isActiveReadOnly(player, var2)) {
+         var4.add("&a已拥有 · " + this.remaining(player, var2));
          var4.add("&e点击佩戴");
       } else if (this.isPurchasable(var2)) {
          var4.add("&7价格：&e" + this.formatMoney(this.getConfig().getDouble("titles." + var2 + ".price")) + " 狗头币");
@@ -527,7 +560,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
          }
       }
 
-      return this.menuItem(var3, this.display(var2), var4);
+      return var4;
    }
 
    private ItemStack menuItem(Material var1, String var2, List<String> var3) {
@@ -544,20 +577,8 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
       Builder var3 = SimpleForm.builder().title("§d§l称号中心").content("§7商城称号可购买；成就称号需完成条件，不可购买。\n§f点击已拥有称号即可佩戴。");
 
       for (String var5 : (java.lang.Iterable<String>) var2) {
-         String var6 = this.getConfig().getString("titles." + var5 + ".unlock-hint", "");
-         String var7 = this.isActiveReadOnly(var1.getUniqueId(), var5)
-            ? "§a已拥有 · " + this.remaining(var1.getUniqueId(), var5) + " · 点击佩戴"
-            : (
-               this.isPurchasable(var5)
-                  ? "§e"
-                     + this.formatMoney(this.getConfig().getDouble("titles." + var5 + ".price"))
-                     + "币/"
-                     + Math.max(1, this.getConfig().getInt("titles." + var5 + ".duration-days", 30))
-                     + "天 · 点击购买"
-                  : (var6.isBlank() ? "§d永久限定 · §c尚未获得" : "§c不可购买 · §7条件：" + var6)
-            );
          var3.button(
-            this.bedrock(this.display(var5)) + "\n" + var7,
+            this.bedrock(this.display(var5)) + "\n" + this.bedrockTitleStatus(var1.getUniqueId(), var5),
             Type.PATH,
             this.getConfig().getString("titles." + var5 + ".bedrock-icon", "textures/items/name_tag")
          );
@@ -578,6 +599,21 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
       FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var3.build());
    }
 
+   private String bedrockTitleStatus(UUID player, String var5) {
+      String var6 = this.getConfig().getString("titles." + var5 + ".unlock-hint", "");
+      return this.isActiveReadOnly(player, var5)
+         ? "§a已拥有 · " + this.remaining(player, var5) + " · 点击佩戴"
+         : (
+            this.isPurchasable(var5)
+               ? "§e"
+                  + this.formatMoney(this.getConfig().getDouble("titles." + var5 + ".price"))
+                  + "币/"
+                  + Math.max(1, this.getConfig().getInt("titles." + var5 + ".duration-days", 30))
+                  + "天 · 点击购买"
+               : (var6.isBlank() ? "§d永久限定 · §c尚未获得" : "§c不可购买 · §7条件：" + var6)
+         );
+   }
+
    private void selectFromMenu(Player var1, String var2) {
       if (this.isActive(var1.getUniqueId(), var2)) {
          this.apply(var1, var2, true);
@@ -596,6 +632,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
       }
 
       ArrayList<String> var2 = new ArrayList<>(var1.getKeys(false));
+      var2.removeAll(FOOT_TRAVEL_TITLES);
       var2.sort(
          (var1x, var2x) -> {
             int var3 = Integer.compare(
@@ -604,6 +641,11 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
             return var3 != 0 ? var3 : var1x.compareToIgnoreCase(var2x);
          }
       );
+      for (String id : FOOT_TRAVEL_TITLES) {
+         if (var1.isConfigurationSection(id)) {
+            var2.add(id);
+         }
+      }
       return var2;
    }
 
@@ -612,7 +654,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
    }
 
    private boolean isPermanentTitle(String var1) {
-      return this.getConfig().getBoolean("titles." + var1 + ".permanent", false);
+      return FOOT_TRAVEL_TITLES.contains(var1) || this.getConfig().getBoolean("titles." + var1 + ".permanent", false);
    }
 
    private boolean isBedrock(Player var1) {
@@ -669,7 +711,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
          this.removeUnverifiedPermanentOwnership(var1, var2);
          return false;
       } else {
-         if (var4 > System.currentTimeMillis()) {
+         if (!FOOT_TRAVEL_TITLES.contains(var2) && var4 > System.currentTimeMillis()) {
             return true;
          }
 
@@ -684,7 +726,8 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
 
    private boolean isActiveReadOnly(UUID var1, String var2) {
       long var3 = this.getConfig().getLong(this.ownedPath(var1, var2), 0L);
-      return var3 != -1L ? var3 > System.currentTimeMillis() : this.isPermanentTitle(var2) && this.hasPermanentGrantProof(var1, var2);
+      return var3 != -1L ? !FOOT_TRAVEL_TITLES.contains(var2) && var3 > System.currentTimeMillis()
+         : this.isPermanentTitle(var2) && this.hasPermanentGrantProof(var1, var2);
    }
 
    private void migrateLegacyOwned(UUID var1) {

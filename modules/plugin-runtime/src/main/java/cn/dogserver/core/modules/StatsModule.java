@@ -41,15 +41,13 @@ public final class StatsModule extends AbstractModule {
          this.plugin.language().send(var1, "player-only");
          return true;
       } else {
+         ProfileDistance distance = ProfileDistance.read(var3);
          cn.dogserver.statistics.StatisticsTotals totals = cn.dogserver.statistics.StatisticsTotals.collect(
             BLOCKS, ITEMS,
             material -> var3.getStatistic(Statistic.MINE_BLOCK, material), Material::isItem,
             material -> var3.getStatistic(Statistic.USE_ITEM, material),
             () -> var3.getStatistic(Statistic.PLAY_ONE_MINUTE),
-            () -> var3.getStatistic(Statistic.WALK_ONE_CM),
-            () -> var3.getStatistic(Statistic.SPRINT_ONE_CM),
-            () -> var3.getStatistic(Statistic.SWIM_ONE_CM),
-            () -> var3.getStatistic(Statistic.FLY_ONE_CM)
+            distance::walked, distance::sprinted, distance::swum, distance::flown
          );
          List<String> var20 = List.of(
             this.plugin.language().text("stats.header"),
@@ -62,7 +60,7 @@ public final class StatsModule extends AbstractModule {
             this.plugin.language().text("stats.kills", Map.of("value", Integer.toString(var3.getStatistic(Statistic.MOB_KILLS)))),
             this.plugin.language().text("stats.player-kills", Map.of("value", Integer.toString(var3.getStatistic(Statistic.PLAYER_KILLS)))),
             this.plugin.language().text("stats.deaths", Map.of("value", Integer.toString(var3.getStatistic(Statistic.DEATHS)))),
-            this.plugin.language().text("stats.distance", Map.of("value", String.format(Locale.ROOT, "%.1f", totals.distanceCentimetres() / 100000.0)))
+            this.plugin.language().text("stats.distance", Map.of("value", distance.kilometres()))
          );
          if (this.bedrock(var3)) {
             SimpleForm var21 = SimpleForm.builder()

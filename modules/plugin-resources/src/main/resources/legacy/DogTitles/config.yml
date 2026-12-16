@@ -1,6 +1,33 @@
 # [称号系统] purchasable=true 为狗头币限时商城称号；permanent=true 为后台发放的永久限定称号。
 # 新增永久称号最方便的方法：后台执行 titleadmin create <英文编号> <带&颜色代码的称号>。
 titles:
+  achievement_foot_travel_1:
+    display: '&a[出门走走]'
+    prefix: '&a[出门走走] &r'
+    permanent: true
+    purchasable: false
+    material: LEATHER_BOOTS
+    bedrock-icon: textures/items/leather_boots
+    menu-order: 898
+    unlock-hint: 个人信息移动距离达到 1,000 公里
+  achievement_foot_travel_2:
+    display: '&b[走过山海]'
+    prefix: '&b[走过山海] &r'
+    permanent: true
+    purchasable: false
+    material: LEATHER_BOOTS
+    bedrock-icon: textures/items/leather_boots
+    menu-order: 899
+    unlock-hint: 个人信息移动距离达到 5,000 公里
+  achievement_foot_travel:
+    display: '&6[行万里路]'
+    prefix: '&6[行万里路] &r'
+    permanent: true
+    purchasable: false
+    material: LEATHER_BOOTS
+    bedrock-icon: textures/items/leather_boots
+    menu-order: 900
+    unlock-hint: 个人信息移动距离达到 10,000 公里，且在生存世界以生存模式有效步行满 120 个不同日期
   brave:
     display: '&c[神偷奶霸]'
     prefix: '&c[神偷奶霸] &r'

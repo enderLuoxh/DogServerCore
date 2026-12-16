@@ -37,6 +37,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -48,7 +49,17 @@ import org.geysermc.floodgate.api.FloodgateApi;
 public final class DogAchievementModule extends AbstractModule implements Listener {
    private static final String FLUSH_JOB = "dog-achievements-flush";
    private final Map<UUID, Inventory> menus = new HashMap<>();
-   private static final int[] ICON_SLOTS = new int[]{10, 12, 14, 16, 19, 21, 23, 25};
+   private static final int[] ICON_SLOTS = {10, 12, 14, 16, 19, 21, 23, 25, 28, 30, 32, 34, 37, 39, 41, 43};
+   private static final String FOOT_TRAVEL = "foot_travel";
+   private static final String FOOT_TRAVEL_KIND = "FOOT_TRAVEL";
+   private static final List<String> FOOT_TRAVEL_NAMES = List.of("出门走走", "走过山海", "行万里路");
+   private static final List<Integer> FOOT_TRAVEL_TARGETS = List.of(1_000, 5_000, 10_000);
+   private static final String FOOT_TRAVEL_FINAL = FOOT_TRAVEL + "_3";
+   private static final List<String> FOOT_TRAVEL_TITLES =
+      List.of("achievement_foot_travel_1", "achievement_foot_travel_2", "achievement_foot_travel");
+   private static final int FOOT_TRAVEL_ACTIVE_DAYS = 120;
+
+   private ConfigurationSection configuredDefinitions;
    private YamlConfiguration state;
    private Path file;
    private boolean dirty;
@@ -80,7 +91,10 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       }
 
       this.zone = ZoneId.of(this.plugin.getConfig().getString("dog-achievements.timezone", "Asia/Shanghai"));
-      if (this.definitions() != null && !this.definitions().getKeys(false).isEmpty()) {
+      ConfigurationSection existing = this.plugin.getConfig().getConfigurationSection("dog-achievements.definitions");
+      if (existing != null && !existing.getKeys(false).isEmpty()) {
+         this.configuredDefinitions = withFootTravelDefinitions(existing,
+            this.plugin.getConfig().getBoolean("dog-achievements.foot-travel.enabled", true));
          ArrayList var1 = new ArrayList();
 
          for (String var3 : this.definitions().getKeys(false)) {
@@ -90,10 +104,11 @@ public final class DogAchievementModule extends AbstractModule implements Listen
          }
 
          this.categoryIds = List.copyOf(var1);
+         refreshFootRules();
          this.loadHistoricalCounts("DogArena", "stats.yml", "wins", this.historicalArenaWins);
          this.loadHistoricalCounts("DogWarzone", "data.yml", "stats.extractions", this.historicalExtractions);
          this.register(this);
-         this.plugin.commonPulse().register("dog-achievements-flush", 1200L, this::flushBackground);
+         this.plugin.commonPulse().register("dog-achievements-flush", 1200L, this::checkProgressAndFlush);
          AchievementResidenceLimits.start(this, super.plugin);
       } else {
          throw new IllegalStateException("缺少 dog-achievements.definitions 配置");
@@ -104,12 +119,47 @@ public final class DogAchievementModule extends AbstractModule implements Listen
    public void disable() {
       AchievementResidenceLimits.stop();
       this.plugin.commonPulse().unregister("dog-achievements-flush");
+
       this.flush();
+      activityChecked.clear();
       this.menus.clear();
+
    }
 
    private ConfigurationSection definitions() {
-      return this.plugin.getConfig().getConfigurationSection("dog-achievements.definitions");
+      return this.configuredDefinitions;
+   }
+
+   static ConfigurationSection withFootTravelDefinitions(ConfigurationSection existing, boolean enabled) {
+      if (!enabled) {
+         return existing;
+      }
+      YamlConfiguration effective = new YamlConfiguration();
+      // Keep the live config and existing categories intact. The built-in line needs no migration.
+      for (String key : existing.getKeys(true)) {
+         if (!existing.isConfigurationSection(key)) {
+            effective.set(key, existing.get(key));
+         }
+      }
+      for (int i = 0; i < FOOT_TRAVEL_NAMES.size(); i++) {
+         String id = i == 0 ? FOOT_TRAVEL : FOOT_TRAVEL + "_" + (i + 1);
+         if (!effective.contains(id)) {
+            effective.set(id + ".kind", FOOT_TRAVEL_KIND);
+            effective.set(id + ".category", "移动距离");
+            effective.set(id + ".display", FOOT_TRAVEL_NAMES.get(i));
+            effective.set(id + ".target", FOOT_TRAVEL_TARGETS.get(i));
+         }
+      }
+      if (FOOT_TRAVEL_KIND.equals(effective.getString(FOOT_TRAVEL + ".kind"))) {
+         effective.set(FOOT_TRAVEL_FINAL + ".minimum-distinct-days", FOOT_TRAVEL_ACTIVE_DAYS);
+         for (int i = 0; i < FOOT_TRAVEL_TITLES.size(); i++) {
+            String id = i == 0 ? FOOT_TRAVEL : FOOT_TRAVEL + "_" + (i + 1);
+            effective.set(id + ".title-id", FOOT_TRAVEL_TITLES.get(i));
+            effective.set(id + ".target", FOOT_TRAVEL_TARGETS.get(i));
+            effective.set(id + ".category", "移动距离");
+         }
+      }
+      return effective;
    }
 
    private String root(UUID var1, String var2) {
@@ -285,10 +335,18 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       });
    }
 
+   @EventHandler
+   public void quit(PlayerQuitEvent event) {
+      Player player = event.getPlayer();
+      activityChecked.remove(player.getUniqueId());
+      this.reconcileFootTravel(player);
+
+   }
+
    private void reconcileHistorical(Player var1) {
       if (!this.readOnly) {
-         this.seedCategory(var1, "arena_pvp", this.historicalArenaWins.getOrDefault(var1.getUniqueId(), 0).intValue());
-         this.seedCategory(var1, "raid_extract", this.historicalExtractions.getOrDefault(var1.getUniqueId(), 0).intValue());
+         this.seedCategory(var1.getUniqueId(), "arena_pvp", this.historicalArenaWins.getOrDefault(var1.getUniqueId(), 0).intValue());
+         this.seedCategory(var1.getUniqueId(), "raid_extract", this.historicalExtractions.getOrDefault(var1.getUniqueId(), 0).intValue());
          long var2 = 0L;
          long var4 = 0L;
 
@@ -301,18 +359,153 @@ public final class DogAchievementModule extends AbstractModule implements Listen
             }
          }
 
-         this.seedCategory(var1, "builder", var4);
-         this.seedCategory(var1, "miner", var2);
+         this.reconcileFootTravel(var1);
+         this.seedCategory(var1.getUniqueId(), "builder", var4);
+         this.seedCategory(var1.getUniqueId(), "miner", var2);
          this.flushBackground();
       }
    }
 
-   private void seedCategory(Player var1, String var2, long var3) {
+   private boolean footTravelEnabled() {
+      return FOOT_TRAVEL_KIND.equals(this.definitions().getString(FOOT_TRAVEL + ".kind"));
+   }
+
+   private void checkProgressAndFlush() {
+      if (!this.readOnly && this.footTravelEnabled()) {
+         for (Player player : Bukkit.getOnlinePlayers()) {
+            this.reconcileFootTravel(player);
+         }
+      }
+      this.flushBackground();
+   }
+
+   // Movement events qualify activity dates only. Distance comes from the profile.
+   private final Map<UUID, String> activityChecked = new HashMap<>();
+   private java.util.Set<String> footWorlds = java.util.Set.of();
+
+   private void refreshFootRules() {
+      this.footWorlds = footTravelEnabled()
+         ? java.util.Set.copyOf(plugin.getConfig().getStringList("dog-achievements.allowed-worlds"))
+         : java.util.Set.of();
+   }
+
+   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+   public void walk(org.bukkit.event.player.PlayerMoveEvent event) {
+      if (readOnly || event.isCancelled() || event instanceof org.bukkit.event.player.PlayerTeleportEvent
+          || event.getTo() == null || !event.hasChangedPosition()) return;
+      Player p = event.getPlayer();
+      var from = event.getFrom();
+      var to = event.getTo();
+      if (from.getWorld() != to.getWorld() || p.getWorld() != from.getWorld()
+          || !p.isOnGround() || p.isInsideVehicle() || p.isFlying() || p.isGliding()
+          || p.isSwimming() || p.isRiptiding() || p.isInWater() || p.isDead()
+          || p.getGameMode() != GameMode.SURVIVAL || !footWorlds.contains(from.getWorld().getName())) return;
+      double dx = to.getX() - from.getX(), dz = to.getZ() - from.getZ();
+      double square = dx * dx + dz * dz;
+      // Do not credit discontinuous jumps delivered by other movement plugins.
+      if (!(square > 0 && square <= 4) || Math.abs(to.getY() - from.getY()) > 1.25) return;
+      UUID id = p.getUniqueId();
+      String date = today();
+      if (date.equals(activityChecked.put(id, date))) return;
+      String stage = root(id, FOOT_TRAVEL_FINAL);
+      String day = stage + ".days." + date;
+      if (activeDays(stage) < requiredDays(FOOT_TRAVEL_FINAL) && !state.getBoolean(day)) {
+         state.set(day, true);
+         state.set(stage + ".distinct-days", activeDays(stage) + 1);
+         dirty = true;
+      }
+   }
+
+   private void evaluateDistance(Player player) {
+      UUID id = player.getUniqueId();
+      ProfileDistance distance = ProfileDistance.read(player);
+      for (String name : List.of(FOOT_TRAVEL, FOOT_TRAVEL+"_2", FOOT_TRAVEL_FINAL)) {
+         String key = root(id,name);
+         if (foot(name) && !earned(id,name) && distance.reaches(target(name))
+               && activeDays(key) >= requiredDays(name)) {
+            state.set(key + ".profile-km.earned", true);
+            dirty = true;
+         }
+      }
+   }
+
+   private boolean foot(String name) {
+      return (name.equals(FOOT_TRAVEL) || name.equals(FOOT_TRAVEL + "_2") || name.equals(FOOT_TRAVEL_FINAL))
+         && FOOT_TRAVEL_KIND.equals(definitions().getString(name+".kind"));
+   }
+
+   private boolean earned(UUID id, String name) {
+      String key = root(id,name);
+      if (!foot(name)) return state.getBoolean(key+".earned");
+      return state.getBoolean(key+".title-granted") || state.getBoolean(key+".profile-km.earned");
+   }
+
+   private void reconcileFootTravel(Player player) {
+      if (readOnly || !footTravelEnabled()) return;
+      UUID id = player.getUniqueId();
+      evaluateDistance(player);
+      for (String name : List.of(FOOT_TRAVEL, FOOT_TRAVEL+"_2", FOOT_TRAVEL_FINAL)) {
+         if (earned(id,name) && !state.getBoolean(root(id,name)+".title-granted")) {
+            grantPending(player);
+            break;
+         }
+      }
+   }
+
+
+   private String achievementHeading(String category) {
+      return this.definitions().getString(category + ".category",
+         this.definitions().getString(category + ".display", category));
+   }
+
+   private boolean achievedForDisplay(UUID player, String id, ProfileDistance distance) {
+      return foot(id)
+         ? distance != null && distance.reaches(target(id)) && activeDays(root(player,id)) >= requiredDays(id)
+         : earned(player,id);
+   }
+
+   private List<String> achievementTierLines(Player viewer, String category, boolean bedrock) {
+      UUID player = viewer.getUniqueId();
+      ProfileDistance distance = foot(category) ? ProfileDistance.read(viewer) : null;
+      String km = distance == null ? null : distance.kilometres();
+      List<String> tiers = new ArrayList<>(3);
+      for (int stage = 1; stage <= 3; stage++) {
+         String id = stage == 1 ? category : category + "_" + stage;
+         if (!this.definitions().contains(id)) continue;
+         String key = this.root(player, id);
+         String prefix = bedrock ? "  " : achievedForDisplay(player,id,distance) ? "§a" : "§7";
+         String line = prefix + stage + "阶 " + (foot(id)
+            ? km + "/" + this.target(id) + " 公里"
+            : state.getInt(key+".count") + "/" + this.target(id));
+         int days = this.requiredDays(id);
+         if (days > 0) {
+            line += (bedrock ? "；活跃 " : " · 活跃 ") + this.activeDays(key) + "/" + days + " 天";
+         }
+         tiers.add(line);
+      }
+      return tiers;
+   }
+
+   private String achievementBedrockContent(Player player) {
+      List<String> groups = new ArrayList<>();
+      for (String category : this.baseIds()) {
+         List<String> tiers = this.achievementTierLines(player, category, true);
+         groups.add(tiers.isEmpty() ? this.achievementHeading(category)
+            : this.achievementHeading(category) + "\n" + String.join("\n", tiers));
+      }
+      return String.join("\n", groups);
+   }
+
+   private int achievementMenuRows() {
+      return Math.max(4, 2 + (Math.min(this.categoryIds.size(), ICON_SLOTS.length) + 3) / 4);
+   }
+
+   private void seedCategory(UUID var1, String var2, long var3) {
       if (var3 > 0L) {
          for (int var5 = 1; var5 <= 3; var5++) {
             String var6 = var5 == 1 ? var2 : var2 + "_" + var5;
             if (this.definitions().contains(var6)) {
-               String var7 = this.root(var1.getUniqueId(), var6);
+               String var7 = this.root(var1, var6);
                int var8 = this.state.getInt(var7 + ".count");
                int var9 = (int)Math.min(this.target(var6), Math.max(var8, var3));
                if (var9 > var8) {
@@ -370,7 +563,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       if (!this.readOnly) {
          for (String var3 : this.definitions().getKeys(false)) {
             String var4 = this.root(var1.getUniqueId(), var3);
-            if (this.state.getBoolean(var4 + ".earned") && !this.state.getBoolean(var4 + ".title-granted")) {
+            if (earned(var1.getUniqueId(),var3) && !this.state.getBoolean(var4 + ".title-granted")) {
                String var5 = this.definitions().getString(var3 + ".title-id", "");
                if (var5.matches("[a-z0-9_]+") && this.knownTitle(var5)) {
                   try {
@@ -423,7 +616,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
             }
          }
 
-         Inventory var3 = Bukkit.createInventory(null, 36, "§6§l服务器成就");
+         Inventory var3 = Bukkit.createInventory(null, this.achievementMenuRows() * 9, "§6§l服务器成就");
          int var4 = 0;
 
          for (String var6 : this.baseIds()) {
@@ -432,32 +625,14 @@ public final class DogAchievementModule extends AbstractModule implements Listen
             }
 
             String var7 = this.root(var2.getUniqueId(), var6);
-            boolean var8 = this.state.getBoolean(var7 + ".earned")
-               && this.state.getBoolean(this.root(var2.getUniqueId(), var6 + "_2") + ".earned")
-               && this.state.getBoolean(this.root(var2.getUniqueId(), var6 + "_3") + ".earned");
+            ProfileDistance travel = foot(var6) ? ProfileDistance.read(var2) : null;
+            boolean var8 = achievedForDisplay(var2.getUniqueId(), var6, travel)
+               && achievedForDisplay(var2.getUniqueId(), var6 + "_2", travel)
+               && achievedForDisplay(var2.getUniqueId(), var6 + "_3", travel);
             ItemStack var9 = new ItemStack(var8 ? Material.NAME_TAG : Material.PAPER);
             ItemMeta var10 = var9.getItemMeta();
-            var10.setDisplayName("§e" + this.definitions().getString(var6 + ".category", this.definitions().getString(var6 + ".display", var6)));
-            ArrayList var11 = new ArrayList();
-
-            for (int var12 = 1; var12 <= 3; var12++) {
-               String var13 = var12 == 1 ? var6 : var6 + "_" + var12;
-               if (this.definitions().contains(var13)) {
-                  String var14 = this.root(var2.getUniqueId(), var13);
-                  String var15 = this.requiredDays(var13) > 0 ? " · 活跃 " + this.activeDays(var14) + "/" + this.requiredDays(var13) + " 天" : "";
-                  var11.add(
-                     (this.state.getBoolean(var14 + ".earned") ? "§a" : "§7")
-                        + var12
-                        + "阶 "
-                        + this.state.getInt(var14 + ".count")
-                        + "/"
-                        + this.target(var13)
-                        + var15
-                  );
-               }
-            }
-
-            var10.setLore(var11);
+            var10.setDisplayName("§e" + this.achievementHeading(var6));
+            var10.setLore(this.achievementTierLines(var2, var6, false));
             var9.setItemMeta(var10);
             var3.setItem(ICON_SLOTS[var4++], var9);
          }
@@ -466,7 +641,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
          ItemMeta var18 = var17.getItemMeta();
          var18.setDisplayName("§7返回上一页");
          var17.setItemMeta(var18);
-         var3.setItem(31, var17);
+         var3.setItem(var3.getSize() - 5, var17);
          this.menus.put(var2.getUniqueId(), var3);
          var2.openInventory(var3);
          return true;
@@ -477,7 +652,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
    public void inventoryClick(InventoryClickEvent var1) {
       if (var1.getWhoClicked() instanceof Player var2 && var1.getView().getTopInventory() == this.menus.get(var2.getUniqueId())) {
          var1.setCancelled(true);
-         if (var1.getRawSlot() == 31) {
+         if (var1.getRawSlot() == var1.getView().getTopInventory().getSize() - 5) {
             this.openParent(var2);
          }
       }
@@ -491,28 +666,9 @@ public final class DogAchievementModule extends AbstractModule implements Listen
    }
 
    private void openBedrock(Player var1) {
-      ArrayList var2 = new ArrayList();
-
-      for (String var4 : this.baseIds()) {
-         StringBuilder var5 = new StringBuilder(this.definitions().getString(var4 + ".category", this.definitions().getString(var4 + ".display", var4)));
-
-         for (int var6 = 1; var6 <= 3; var6++) {
-            String var7 = var6 == 1 ? var4 : var4 + "_" + var6;
-            if (this.definitions().contains(var7)) {
-               String var8 = this.root(var1.getUniqueId(), var7);
-               var5.append("\n  ").append(var6).append("阶 ").append(this.state.getInt(var8 + ".count")).append("/").append(this.target(var7));
-               if (this.requiredDays(var7) > 0) {
-                  var5.append("；活跃 ").append(this.activeDays(var8)).append("/").append(this.requiredDays(var7)).append(" 天");
-               }
-            }
-         }
-
-         var2.add(var5.toString());
-      }
-
       SimpleForm var9 = SimpleForm.builder()
          .title("服务器成就")
-         .content(String.join("\n", var2))
+         .content(this.achievementBedrockContent(var1))
          .button("返回上一页", Type.PATH, "textures/blocks/barrier")
          .validResultHandler(var2x -> Bukkit.getScheduler().runTask(this.plugin, () -> {
             if (var1.isOnline()) {

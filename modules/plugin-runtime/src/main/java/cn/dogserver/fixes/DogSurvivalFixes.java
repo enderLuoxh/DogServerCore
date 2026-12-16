@@ -361,7 +361,7 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
 
    private boolean veinType(Material var1) {
       String var2 = var1.name();
-      return var2.endsWith("_ORE") || var2.equals("ANCIENT_DEBRIS") || var2.endsWith("_LOG") || var2.endsWith("_STEM") || var2.endsWith("_HYPHAE");
+      return var2.endsWith("_ORE") || var2.equals("ANCIENT_DEBRIS") || var2.endsWith("_LOG") || var2.endsWith("_STEM") || var2.endsWith("_HYPHAE") || var2.endsWith("_LEAVES");
    }
 
    private void startVein(Player player, Block trigger, Cancellable original,
