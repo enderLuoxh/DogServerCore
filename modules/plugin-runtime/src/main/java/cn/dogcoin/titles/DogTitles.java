@@ -185,7 +185,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
             boolean var8 = this.isActive(var5.getUniqueId(), var7);
             if (var6.equals("buy")) {
                if (!this.isPurchasable(var7)) {
-                  String var9 = this.getConfig().getString("titles." + var7 + ".unlock-hint", "");
+                  String var9 = unlockHint(var7);
                   var5.sendMessage(this.c(var9.isBlank() ? "&c该称号不能购买。" : "&c成就称号不能购买。&7解锁条件：&f" + var9));
                   return true;
                }
@@ -474,6 +474,11 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
       }
    }
 
+   private String unlockHint(String id) {
+      String hint=getConfig().getString("titles."+id+".unlock-hint","");
+      return core()==null ? hint : cn.dogserver.core.modules.DogAchievementModule.titleHint(core().getConfig(),id,hint);
+   }
+
    private static void applyFootTravelTitles(FileConfiguration configuration) {
       // Bukkit getters with explicit fallbacks skip defaults; materialize the definitions.
       var defaults = configuration.getDefaults();
@@ -550,7 +555,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
          var4.add("&7有效期：&b" + Math.max(1, this.getConfig().getInt("titles." + var2 + ".duration-days", 30)) + " 天");
          var4.add("&e点击购买并佩戴");
       } else {
-         String var5 = this.getConfig().getString("titles." + var2 + ".unlock-hint", "");
+         String var5 = unlockHint(var2);
          if (!var5.isBlank()) {
             var4.add("&d成就解锁 · &c不可购买");
             var4.add("&7条件：&f" + var5);
@@ -600,7 +605,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
    }
 
    private String bedrockTitleStatus(UUID player, String var5) {
-      String var6 = this.getConfig().getString("titles." + var5 + ".unlock-hint", "");
+      String var6 = unlockHint(var5);
       return this.isActiveReadOnly(player, var5)
          ? "§a已拥有 · " + this.remaining(player, var5) + " · 点击佩戴"
          : (
@@ -620,7 +625,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
       } else if (this.isPurchasable(var2)) {
          this.purchase(var1, var2, true);
       } else {
-         String var3 = this.getConfig().getString("titles." + var2 + ".unlock-hint", "");
+         String var3 = unlockHint(var2);
          var1.sendMessage(this.c(var3.isBlank() ? "&c该称号尚未获得，无法购买。" : "&c成就称号不能购买。&7解锁条件：&f" + var3));
       }
    }

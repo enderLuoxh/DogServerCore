@@ -27,7 +27,7 @@ titles:
     material: LEATHER_BOOTS
     bedrock-icon: textures/items/leather_boots
     menu-order: 900
-    unlock-hint: 个人信息移动距离达到 10,000 公里，且在生存世界以生存模式有效步行满 120 个不同日期
+    unlock-hint: 个人信息移动距离达到 10,000 公里，且累计签到满 120 天
   brave:
     display: '&c[神偷奶霸]'
     prefix: '&c[神偷奶霸] &r'

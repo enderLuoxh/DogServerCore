@@ -71,6 +71,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
 
    public DogAchievementModule(DogServerCore var1) {
       super(var1);
+      signs=new SignDays(var1,this::signUpdated);
    }
 
    @Override
@@ -104,7 +105,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
          }
 
          this.categoryIds = List.copyOf(var1);
-         refreshFootRules();
+         signs.bind();
          this.loadHistoricalCounts("DogArena", "stats.yml", "wins", this.historicalArenaWins);
          this.loadHistoricalCounts("DogWarzone", "data.yml", "stats.extractions", this.historicalExtractions);
          this.register(this);
@@ -121,7 +122,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       this.plugin.commonPulse().unregister("dog-achievements-flush");
 
       this.flush();
-      activityChecked.clear();
+      signs.close();
       this.menus.clear();
 
    }
@@ -202,12 +203,32 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       return Math.max(1, this.definitions().getInt(var1 + ".target", 1));
    }
 
-   private int requiredDays(String var1) {
-      return Math.max(0, this.definitions().getInt(var1 + ".minimum-distinct-days", 0));
-   }
+   private final SignDays signs;
 
-   private int activeDays(String var1) {
-      return this.state.getInt(var1 + ".distinct-days", 0);
+   static int threshold(ConfigurationSection defs,String name) {
+      for(String suffix : List.of(".minimum-distinct-days",".min-active-days",".requiredDays",".required-days")) {
+         if(defs.contains(name+suffix)) return Math.max(0,defs.getInt(name+suffix));
+      }
+      return 0;
+   }
+   private int requiredDays(String name) {return threshold(definitions(),name);}
+   private boolean datesMet(UUID id,String name) {
+      int days=requiredDays(name);
+      return days==0 || signs.get(id)>=days;
+   }
+   public static String titleHint(ConfigurationSection config,String title,String original) {
+      if(config==null)return original;
+      var defs=config.getConfigurationSection("dog-achievements.definitions");
+      if(defs==null)return original;
+      for(String name:defs.getKeys(false)){
+         if(!title.equals(defs.getString(name+".title-id")))continue;
+         int days=threshold(defs,name);
+         if(days<=0)return original;
+         String label=original.replaceFirst("，且(?:在.*?个不同日期.*|累计签到.*)$","");
+         if(label.isBlank())label=defs.getString(name+".display",name)+" "+defs.getInt(name+".target");
+         return label+"，且累计签到满 "+days+" 天";
+      }
+      return original;
    }
 
    private List<String> baseIds() {
@@ -231,7 +252,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
                         String var12 = this.definitions().getString(var10 + ".source", "");
                         if (var12.equals(var8) && !this.state.getBoolean(this.root(var2.getUniqueId(), var10) + ".earned")) {
                            String var13 = this.root(var2.getUniqueId(), var10);
-                           if (this.state.getInt(var13 + ".count") < this.target(var10) || !this.state.getBoolean(var13 + ".days." + this.today())) {
+                           if (this.state.getInt(var13 + ".count") < this.target(var10)) {
                               String var14 = this.root(var2.getUniqueId(), var10) + ".receipts." + this.receiptKey(var8 + ":" + var3 + ":" + var4);
                               if (!this.state.contains(var14)) {
                                  this.state.set(var14, true);
@@ -278,7 +299,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
                String var6 = this.root(var1.getUniqueId(), var5);
                String var7 = this.root(var1.getUniqueId(), var5 + "_3");
                if (!this.state.getBoolean(var7 + ".earned")
-                  && (this.state.getInt(var7 + ".count") < this.target(var5 + "_3") || !this.state.getBoolean(var7 + ".days." + this.today()))) {
+                  && (this.state.getInt(var7 + ".count") < this.target(var5 + "_3"))) {
                   List var8 = this.definitions().getStringList(var5 + ".materials");
                   if (var8.isEmpty() || var8.contains(var3.name())) {
                      if (!this.today().equals(this.state.getString(var6 + ".daily-date"))) {
@@ -329,6 +350,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       Player var2 = var1.getPlayer();
       Bukkit.getScheduler().runTask(this.plugin, () -> {
          if (var2.isOnline()) {
+            signs.request(var2,true);
             this.reconcileHistorical(var2);
             this.grantPending(var2);
          }
@@ -338,8 +360,8 @@ public final class DogAchievementModule extends AbstractModule implements Listen
    @EventHandler
    public void quit(PlayerQuitEvent event) {
       Player player = event.getPlayer();
-      activityChecked.remove(player.getUniqueId());
       this.reconcileFootTravel(player);
+      signs.forget(player.getUniqueId());
 
    }
 
@@ -370,60 +392,48 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       return FOOT_TRAVEL_KIND.equals(this.definitions().getString(FOOT_TRAVEL + ".kind"));
    }
 
+   @EventHandler
+   public void signPluginDisabled(org.bukkit.event.server.PluginDisableEvent e){ signs.disabled(e.getPlugin()); }
+   @EventHandler
+   public void signPluginEnabled(org.bukkit.event.server.PluginEnableEvent e){
+      if("LiteSignIn".equals(e.getPlugin().getName())) signs.bind();
+   }
    private void checkProgressAndFlush() {
-      if (!this.readOnly && this.footTravelEnabled()) {
-         for (Player player : Bukkit.getOnlinePlayers()) {
-            this.reconcileFootTravel(player);
-         }
+      for (Player player : Bukkit.getOnlinePlayers()) {
+         signs.request(player,false);
+         this.reconcileFootTravel(player);
       }
       this.flushBackground();
    }
 
-   // Movement events qualify activity dates only. Distance comes from the profile.
-   private final Map<UUID, String> activityChecked = new HashMap<>();
-   private java.util.Set<String> footWorlds = java.util.Set.of();
-
-   private void refreshFootRules() {
-      this.footWorlds = footTravelEnabled()
-         ? java.util.Set.copyOf(plugin.getConfig().getStringList("dog-achievements.allowed-worlds"))
-         : java.util.Set.of();
+   private void signUpdated(Player player){
+      if(readOnly)return;
+      grantPending(player,true);
    }
 
-   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-   public void walk(org.bukkit.event.player.PlayerMoveEvent event) {
-      if (readOnly || event.isCancelled() || event instanceof org.bukkit.event.player.PlayerTeleportEvent
-          || event.getTo() == null || !event.hasChangedPosition()) return;
-      Player p = event.getPlayer();
-      var from = event.getFrom();
-      var to = event.getTo();
-      if (from.getWorld() != to.getWorld() || p.getWorld() != from.getWorld()
-          || !p.isOnGround() || p.isInsideVehicle() || p.isFlying() || p.isGliding()
-          || p.isSwimming() || p.isRiptiding() || p.isInWater() || p.isDead()
-          || p.getGameMode() != GameMode.SURVIVAL || !footWorlds.contains(from.getWorld().getName())) return;
-      double dx = to.getX() - from.getX(), dz = to.getZ() - from.getZ();
-      double square = dx * dx + dz * dz;
-      // Do not credit discontinuous jumps delivered by other movement plugins.
-      if (!(square > 0 && square <= 4) || Math.abs(to.getY() - from.getY()) > 1.25) return;
-      UUID id = p.getUniqueId();
-      String date = today();
-      if (date.equals(activityChecked.put(id, date))) return;
-      String stage = root(id, FOOT_TRAVEL_FINAL);
-      String day = stage + ".days." + date;
-      if (activeDays(stage) < requiredDays(FOOT_TRAVEL_FINAL) && !state.getBoolean(day)) {
-         state.set(day, true);
-         state.set(stage + ".distinct-days", activeDays(stage) + 1);
-         dirty = true;
+   private void evaluateGates(Player player) {
+      if(readOnly)return;
+      var id=player.getUniqueId();
+      if(footTravelEnabled())evaluateDistance(player,true);
+      for(String name:definitions().getKeys(false)){
+         if(foot(name)||requiredDays(name)==0)continue;
+         String path=root(id,name);
+         if(!state.getBoolean(path+".earned") && state.getInt(path+".count")>=target(name) && datesMet(id,name)){
+            state.set(path+".earned",true);
+            dirty=true;
+         }
       }
    }
 
-   private void evaluateDistance(Player player) {
+   private void evaluateDistance(Player player) {evaluateDistance(player,false);}
+   private void evaluateDistance(Player player,boolean onlyDated) {
       UUID id = player.getUniqueId();
       ProfileDistance distance = ProfileDistance.read(player);
       for (String name : List.of(FOOT_TRAVEL, FOOT_TRAVEL+"_2", FOOT_TRAVEL_FINAL)) {
          String key = root(id,name);
-         if (foot(name) && !earned(id,name) && distance.reaches(target(name))
-               && activeDays(key) >= requiredDays(name)) {
-            state.set(key + ".profile-km.earned", true);
+         if ((!onlyDated || requiredDays(name)>0) && foot(name) && !earned(id,name) && distance.reaches(target(name))
+               && datesMet(id,name)) {
+            state.set(key + (requiredDays(name)>0 ? ".signin-km.earned" : ".profile-km.earned"), true);
             dirty = true;
          }
       }
@@ -436,6 +446,12 @@ public final class DogAchievementModule extends AbstractModule implements Listen
 
    private boolean earned(UUID id, String name) {
       String key = root(id,name);
+      if(requiredDays(name)>0){
+         if(state.getBoolean(key+".title-granted"))return true;
+         if(!datesMet(id,name))return false;
+         if(!foot(name))return state.getInt(key+".count")>=target(name);
+         return state.getBoolean(key+".signin-km.earned");
+      }
       if (!foot(name)) return state.getBoolean(key+".earned");
       return state.getBoolean(key+".title-granted") || state.getBoolean(key+".profile-km.earned");
    }
@@ -460,8 +476,8 @@ public final class DogAchievementModule extends AbstractModule implements Listen
 
    private boolean achievedForDisplay(UUID player, String id, ProfileDistance distance) {
       return foot(id)
-         ? distance != null && distance.reaches(target(id)) && activeDays(root(player,id)) >= requiredDays(id)
-         : earned(player,id);
+         ? distance != null && distance.reaches(target(id)) && datesMet(player,id)
+         : requiredDays(id)>0 ? state.getInt(root(player,id)+".count") >= target(id) && datesMet(player,id) : earned(player,id);
    }
 
    private List<String> achievementTierLines(Player viewer, String category, boolean bedrock) {
@@ -479,7 +495,8 @@ public final class DogAchievementModule extends AbstractModule implements Listen
             : state.getInt(key+".count") + "/" + this.target(id));
          int days = this.requiredDays(id);
          if (days > 0) {
-            line += (bedrock ? "；活跃 " : " · 活跃 ") + this.activeDays(key) + "/" + days + " 天";
+            int n=signs.get(player);
+            line += (bedrock ? "；签到 " : " · 签到 ") + (n<0 ? "待同步" : Integer.toString(n)) + "/" + days + " 天";
          }
          tiers.add(line);
       }
@@ -513,7 +530,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
                   this.dirty = true;
                }
 
-               if (var9 >= this.target(var6) && this.activeDays(var7) >= this.requiredDays(var6) && !this.state.getBoolean(var7 + ".earned")) {
+               if (var9 >= this.target(var6) && datesMet(var1,var6) && !this.state.getBoolean(var7 + ".earned")) {
                   this.state.set(var7 + ".earned", true);
                   this.dirty = true;
                }
@@ -526,26 +543,15 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       if (!this.readOnly) {
          String var4 = this.root(var1.getUniqueId(), var2);
          if (!this.state.getBoolean(var4 + ".earned")) {
-            boolean var5 = false;
-            if (this.requiredDays(var2) > 0) {
-               String var6 = var4 + ".days." + this.today();
-               if (!this.state.getBoolean(var6)) {
-                  this.state.set(var6, true);
-                  this.state.set(var4 + ".distinct-days", this.activeDays(var4) + 1);
-                  this.dirty = true;
-                  var5 = true;
-               }
-            }
-
             int var8 = this.state.getInt(var4 + ".count");
-            if (var8 < this.target(var2) || var5 || this.activeDays(var4) >= this.requiredDays(var2)) {
+            if (var8 < this.target(var2) || datesMet(var1.getUniqueId(),var2)) {
                int var7 = Math.min(this.target(var2), var8 + var3);
                if (var7 != var8) {
                   this.state.set(var4 + ".count", var7);
                   this.dirty = true;
                }
 
-               if (var7 >= this.target(var2) && this.activeDays(var4) >= this.requiredDays(var2)) {
+               if (var7 >= this.target(var2) && datesMet(var1.getUniqueId(),var2)) {
                   this.state.set(var4 + ".earned", true);
                   this.dirty = true;
                   this.flush();
@@ -558,12 +564,16 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       }
    }
 
-   private void grantPending(Player var1) {
+   private void grantPending(Player var1) {grantPending(var1,false);}
+   private void grantPending(Player var1,boolean onlyDated) {
+      if (this.readOnly) return;
+      evaluateGates(var1);
       AchievementResidenceLimits.sync(this, var1);
       if (!this.readOnly) {
          for (String var3 : this.definitions().getKeys(false)) {
             String var4 = this.root(var1.getUniqueId(), var3);
-            if (earned(var1.getUniqueId(),var3) && !this.state.getBoolean(var4 + ".title-granted")) {
+            if ((!onlyDated || requiredDays(var3)>0) && !this.state.getBoolean(var4 + ".title-granted") && earned(var1.getUniqueId(),var3)
+                  && (!foot(var3) || requiredDays(var3)==0 || ProfileDistance.read(var1).reaches(target(var3)))) {
                String var5 = this.definitions().getString(var3 + ".title-id", "");
                if (var5.matches("[a-z0-9_]+") && this.knownTitle(var5)) {
                   try {
@@ -604,6 +614,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
          var1.sendMessage("请在游戏中查看成就。");
          return true;
       } else {
+         if(signs.get(var2.getUniqueId())<0) signs.request(var2,false);
          this.reconcileHistorical(var2);
          this.grantPending(var2);
          if (Bukkit.getPluginManager().isPluginEnabled("floodgate")) {
