@@ -9,7 +9,6 @@ import com.bekvon.bukkit.residence.protection.ClaimedResidence;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -304,9 +303,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
                                  }
 
                                  String var12 = var7.getString(var6 + ".pdc");
-                                 if (var12 != null
-                                    && !var12.isBlank()
-                                    && !Arrays.equals(Base64.getDecoder().decode(var12), var10.getPersistentDataContainer().serializeToBytes())) {
+                                 if (!CreatureTransportPersistentData.isRestored(var12, var10.getPersistentDataContainer(), this.releasedKey)) {
                                     throw new IllegalStateException("生物自定义数据未完整恢复");
                                  }
 
