@@ -258,6 +258,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
                   var1.sendMessage("称号列表: " + String.join(", ", this.titleKeys()));
                   return true;
                } else if (var3.equals("reload")) {
+                  this.flushSplitNow("state.yml");
                   this.reloadConfig();
                   applyFootTravelTitles(this.getConfig());
                   this.saveConfig();
@@ -307,7 +308,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
                   this.getConfig().set("titles." + var7 + ".material", "NAME_TAG");
                   this.getConfig().set("titles." + var7 + ".bedrock-icon", "textures/items/name_tag");
                   this.getConfig().set("titles." + var7 + ".menu-order", this.nextMenuOrder());
-                  this.saveConfig();
+                  this.flushSplitNow("titles.yml");
                   var1.sendMessage("已创建商城称号 " + var7 + "，Java与基岩菜单已自动更新。");
                   return true;
                } else {
@@ -335,7 +336,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
                this.getConfig().set("titles." + var4 + ".material", "NAME_TAG");
                this.getConfig().set("titles." + var4 + ".bedrock-icon", "textures/items/name_tag");
                this.getConfig().set("titles." + var4 + ".menu-order", this.nextMenuOrder());
-               this.saveConfig();
+               this.flushSplitNow("titles.yml");
                var1.sendMessage("已创建永久限定称号 " + var4 + "。Java与基岩菜单会自动显示，无需修改MiaoMenu。");
                return true;
             }
@@ -355,6 +356,32 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
       var1.sendMessage("titleadmin delete <编号> - 删除称号及其发放记录");
       var1.sendMessage("titleadmin list | reload");
       var1.sendMessage("玩家名可以包含空格；基岩玩家请填写服务器内显示的完整名称。颜色示例: &6&l[一周年庆]");
+   }
+
+   /** Main-thread achievement delivery. An existing permanent grant keeps its original proof. */
+   public boolean grantAchievementTitle(UUID player, String title) {
+      if (!isEnabled() || !Bukkit.isPrimaryThread() || !title.matches("[a-z0-9_]+")
+            || !getConfig().isConfigurationSection("titles." + title) || !isPermanentTitle(title)) return false;
+      migrateLegacyOwned(player);
+      String owned = ownedPath(player, title);
+      String proof = grantProofPath(player, title);
+      Object previousOwned = getConfig().get(owned);
+      Object previousProof = getConfig().get(proof);
+      boolean alreadyOwned = getConfig().getLong(owned, 0L) == PERMANENT_OWNERSHIP && hasPermanentGrantProof(player, title);
+      if (!alreadyOwned) {
+         getConfig().set(owned, PERMANENT_OWNERSHIP);
+         getConfig().set(proof, System.currentTimeMillis());
+      }
+      try {
+         // Even an existing in-memory grant may still be waiting for the delayed save.
+         flushSplitNow("state.yml");
+      } catch (RuntimeException failure) {
+         getConfig().set(owned, previousOwned);
+         getConfig().set(proof, previousProof);
+         throw failure;
+      }
+      if (!alreadyOwned) getLogger().info("[称号发放审计] 服务器成就向 " + player + " 发放永久称号 " + title);
+      return isActiveReadOnly(player, title) && hasPermanentGrantProof(player, title);
    }
 
    private boolean grantTitle(CommandSender var1, String[] var2) {
@@ -449,6 +476,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
             }
          }
 
+         this.flushSplitNow("titles.yml");
          this.saveConfig();
          this.getServer().getOnlinePlayers().forEach(this::syncSelectedTitle);
          var1.sendMessage("已删除称号 " + var2 + " 及其所有发放记录。");

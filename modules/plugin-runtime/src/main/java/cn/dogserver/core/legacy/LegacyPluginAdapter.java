@@ -95,6 +95,16 @@ public abstract class LegacyPluginAdapter extends PluginBase {
       return true;
    }
 
+   final void flushBeforeReplacement() {
+      if (config == null || !persistConfigOnDisable()) return;
+      if (core.isEnabled()) {
+         // Invalidate queued snapshots and serialize with an active writer, without waiting for a Bukkit tick.
+         flushConfigNow();
+      } else {
+         flushConfig();
+      }
+   }
+
    protected final void flushConfigNow() {
       if (this.config != null) {
          this.configSaveScheduled.set(false);
@@ -343,10 +353,21 @@ public abstract class LegacyPluginAdapter extends PluginBase {
    }
 
    private void persistConfig(boolean var1) {
+      persistConfig(var1, null);
+   }
+
+   /** Commit just the routed document. Leave unrelated configuration edits and scheduled saves alone. */
+   protected final void flushSplitNow(String fileName) {
+      if (config == null || !splitConfigFiles.containsValue(fileName)) throw new IllegalStateException("Unknown split file: " + fileName);
+      persistConfig(true, fileName);
+   }
+
+   private void persistConfig(boolean var1, String onlyFile) {
       if (this.config != null) {
          LinkedHashMap var2 = new LinkedHashMap();
 
          for (Entry var4 : this.splitConfigFiles.entrySet()) {
+            if (onlyFile != null && !onlyFile.equals(var4.getValue())) continue;
             YamlConfiguration var5 = (YamlConfiguration) (var2.computeIfAbsent((String)var4.getValue(), var0 -> new YamlConfiguration()));
             Object var6 = this.config.get((String)var4.getKey());
             if (var6 instanceof ConfigurationSection var7) {
@@ -365,6 +386,7 @@ public abstract class LegacyPluginAdapter extends PluginBase {
             }
          }
 
+         if (onlyFile != null) return;
          if (this.unifiedConfigSection != null) {
             this.writeUnifiedConfig();
          } else {

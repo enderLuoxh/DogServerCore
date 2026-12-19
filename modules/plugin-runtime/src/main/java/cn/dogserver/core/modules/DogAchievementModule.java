@@ -1,9 +1,11 @@
 package cn.dogserver.core.modules;
 
+import cn.dogcoin.titles.DogTitles;
 import cn.dogserver.core.AbstractModule;
 import cn.dogserver.core.DogServerCore;
 import cn.dogserver.core.homes.AchievementResidenceLimits;
 import cn.dogserver.core.io.BatchedYamlIO;
+import cn.dogserver.core.legacy.LegacyDelegateModule;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -63,7 +65,9 @@ public final class DogAchievementModule extends AbstractModule implements Listen
    private YamlConfiguration state;
    private Path file;
    private boolean dirty;
-   private boolean readOnly;
+   private boolean readOnly = true;
+   private boolean retrySave;
+   private SignDays signs;
    private ZoneId zone;
    private List<String> categoryIds = List.of();
    private final Map<UUID, Integer> historicalArenaWins = new HashMap<>();
@@ -71,7 +75,6 @@ public final class DogAchievementModule extends AbstractModule implements Listen
 
    public DogAchievementModule(DogServerCore var1) {
       super(var1);
-      signs=new SignDays(var1,this::signUpdated);
    }
 
    @Override
@@ -81,14 +84,29 @@ public final class DogAchievementModule extends AbstractModule implements Listen
 
    @Override
    public void enable() {
+      this.readOnly = true;
+      this.dirty = false;
       this.file = this.plugin.getDataFolder().toPath().resolve("data/achievements/state.yml");
-      this.state = new YamlConfiguration();
-      if (Files.exists(this.file)) {
-         try {
-            this.state.load(this.file.toFile());
-         } catch (Exception var4) {
-            throw new IllegalStateException("成就进度不可读；原文件已保留", var4);
+      YamlConfiguration loaded = new YamlConfiguration();
+      try {
+         // An inaccessible file is not an empty first run.
+         if (!Files.notExists(this.file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            loaded.loadFromString(Files.readString(this.file, StandardCharsets.UTF_8));
          }
+      } catch (Exception error) {
+         throw new IllegalStateException("成就进度不可读；原文件已保留", error);
+      }
+      // A previous write failure may have left a newer, frozen snapshot in memory.
+      // Retry only after verifying that the destination is still readable.
+      if (retrySave) {
+         try {
+            BatchedYamlIO.saveNow(plugin, file.toFile(), state);
+            retrySave = false;
+         } catch (IOException error) {
+            throw new IllegalStateException("成就进度仍未保存，暂不重载旧数据", error);
+         }
+      } else {
+         this.state = loaded;
       }
 
       this.zone = ZoneId.of(this.plugin.getConfig().getString("dog-achievements.timezone", "Asia/Shanghai"));
@@ -105,12 +123,15 @@ public final class DogAchievementModule extends AbstractModule implements Listen
          }
 
          this.categoryIds = List.copyOf(var1);
+         signs = new SignDays(this.plugin, this::signUpdated);
          signs.bind();
          this.loadHistoricalCounts("DogArena", "stats.yml", "wins", this.historicalArenaWins);
          this.loadHistoricalCounts("DogWarzone", "data.yml", "stats.extractions", this.historicalExtractions);
          this.register(this);
          this.plugin.commonPulse().register("dog-achievements-flush", 1200L, this::checkProgressAndFlush);
          AchievementResidenceLimits.start(this, super.plugin);
+         for (Player player : Bukkit.getOnlinePlayers()) signs.request(player, true);
+         this.readOnly = false;
       } else {
          throw new IllegalStateException("缺少 dog-achievements.definitions 配置");
       }
@@ -118,13 +139,18 @@ public final class DogAchievementModule extends AbstractModule implements Listen
 
    @Override
    public void disable() {
-      AchievementResidenceLimits.stop();
-      this.plugin.commonPulse().unregister("dog-achievements-flush");
-
-      this.flush();
-      signs.close();
-      this.menus.clear();
-
+      if (signs != null) {
+         signs.close();
+         signs = null;
+      }
+      try {
+         AchievementResidenceLimits.stop();
+         this.plugin.commonPulse().unregister(FLUSH_JOB);
+         if (!this.readOnly) this.flush();
+      } finally {
+         this.readOnly = true;
+         this.menus.clear();
+      }
    }
 
    private ConfigurationSection definitions() {
@@ -202,8 +228,6 @@ public final class DogAchievementModule extends AbstractModule implements Listen
    private int target(String var1) {
       return Math.max(1, this.definitions().getInt(var1 + ".target", 1));
    }
-
-   private final SignDays signs;
 
    static int threshold(ConfigurationSection defs,String name) {
       for(String suffix : List.of(".minimum-distinct-days",".min-active-days",".requiredDays",".required-days")) {
@@ -348,8 +372,8 @@ public final class DogAchievementModule extends AbstractModule implements Listen
    @EventHandler
    public void join(PlayerJoinEvent var1) {
       Player var2 = var1.getPlayer();
-      Bukkit.getScheduler().runTask(this.plugin, () -> {
-         if (var2.isOnline()) {
+      this.tasks().next(() -> {
+         if (var2.isOnline() && !readOnly) {
             signs.request(var2,true);
             this.reconcileHistorical(var2);
             this.grantPending(var2);
@@ -569,43 +593,30 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       if (this.readOnly) return;
       evaluateGates(var1);
       AchievementResidenceLimits.sync(this, var1);
-      if (!this.readOnly) {
-         for (String var3 : this.definitions().getKeys(false)) {
-            String var4 = this.root(var1.getUniqueId(), var3);
-            if ((!onlyDated || requiredDays(var3)>0) && !this.state.getBoolean(var4 + ".title-granted") && earned(var1.getUniqueId(),var3)
-                  && (!foot(var3) || requiredDays(var3)==0 || ProfileDistance.read(var1).reaches(target(var3)))) {
-               String var5 = this.definitions().getString(var3 + ".title-id", "");
-               if (var5.matches("[a-z0-9_]+") && this.knownTitle(var5)) {
-                  try {
-                     if (Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "titleadmin grant " + var1.getName() + " " + var5)) {
-                        this.state.set(var4 + ".title-granted", true);
-                        this.dirty = true;
-                        this.flush();
-                        var1.sendMessage("§6[服务器成就] §a已解锁 " + this.definitions().getString(var3 + ".display", var3) + "，获得永久头衔。");
-                     }
-                  } catch (Exception var7) {
-                     this.plugin.getLogger().warning("成就头衔发放待重试：" + var1.getUniqueId() + "/" + var3 + ": " + var7);
-                  }
-               }
+      if (!(plugin.module("titles") instanceof LegacyDelegateModule module)) return;
+      DogTitles titles = module.activeDelegate(DogTitles.class);
+      if (titles == null) return;
+
+      for (String name : definitions().getKeys(false)) {
+         String key = root(var1.getUniqueId(), name) + ".title-granted";
+         if ((onlyDated && requiredDays(name) == 0) || state.getBoolean(key) || !earned(var1.getUniqueId(), name)) continue;
+         if (foot(name) && requiredDays(name) > 0 && !ProfileDistance.read(var1).reaches(target(name))) continue;
+         String title = definitions().getString(name + ".title-id", "");
+         if (!title.matches("[a-z0-9_]+")) continue;
+         try {
+            // Persist eligibility first. A retry after an interrupted acknowledgement reuses the same proof.
+            if (dirty && !flush()) return;
+            if (!titles.grantAchievementTitle(var1.getUniqueId(), title)) continue;
+            state.set(key, true);
+            dirty = true;
+            if (!flush()) {
+               state.set(key, null);
+               return;
             }
+            var1.sendMessage("§6[服务器成就] §a已解锁 " + definitions().getString(name + ".display", name) + "，获得永久头衔。");
+         } catch (RuntimeException error) {
+            plugin.getLogger().warning("成就头衔发放待重试：" + var1.getUniqueId() + "/" + name + ": " + error);
          }
-      }
-   }
-
-   private boolean knownTitle(String var1) {
-      Path var2 = this.plugin.getDataFolder().toPath().resolve("data/titles/titles.yml");
-      if (!Files.exists(var2)) {
-         return false;
-      }
-
-      YamlConfiguration var3 = new YamlConfiguration();
-
-      try {
-         var3.load(var2.toFile());
-         return var3.isConfigurationSection("titles." + var1);
-      } catch (Exception var5) {
-         this.plugin.getLogger().warning("成就头衔配置无法读取：" + var5);
-         return false;
       }
    }
 
@@ -709,9 +720,12 @@ public final class DogAchievementModule extends AbstractModule implements Listen
    private void flushBackground() {
       if (this.dirty && !this.readOnly) {
          this.dirty = false;
-         BatchedYamlIO.save(this.plugin, this.file.toFile(), this.state).whenComplete((var1, var2) -> {
+         YamlConfiguration snapshot = this.state;
+         BatchedYamlIO.save(this.plugin, this.file.toFile(), snapshot).whenComplete((var1, var2) -> {
             if (var2 != null && this.plugin.isEnabled()) {
                Bukkit.getScheduler().runTask(this.plugin, () -> {
+                  if (this.state != snapshot || this.readOnly) return;
+                  this.retrySave = true;
                   this.readOnly = true;
                   this.plugin.getLogger().severe("成就进度保存失败；已暂停计数：" + var2);
                });
@@ -720,15 +734,18 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       }
    }
 
-   private void flush() {
+   private boolean flush() {
       if (!this.readOnly) {
          try {
             BatchedYamlIO.saveNow(this.plugin, this.file.toFile(), this.state);
             this.dirty = false;
-         } catch (IOException var2) {
+            return true;
+         } catch (IOException | RuntimeException var2) {
+            this.retrySave = true;
             this.readOnly = true;
             this.plugin.getLogger().severe("成就进度保存失败；已暂停计数，避免异常奖励：" + var2);
          }
       }
+      return false;
    }
 }

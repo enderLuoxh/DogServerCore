@@ -14,6 +14,7 @@ public final class LegacyDelegateModule extends AbstractModule {
    private final Supplier<? extends LegacyPluginAdapter> factory;
    private final List<String> requiredPlugins;
    private LegacyPluginAdapter delegate;
+   private LegacyPluginAdapter pendingFlush;
 
    public LegacyDelegateModule(DogServerCore var1, String var2, Supplier<? extends LegacyPluginAdapter> var3) {
       this(var1, var2, var3, new String[0]);
@@ -39,6 +40,8 @@ public final class LegacyDelegateModule extends AbstractModule {
          }
       }
 
+      // A failed save must never be followed by loading the older file.
+      finishPendingFlush();
       this.delegate = this.factory.get();
       this.delegate.setModuleEnabled(true);
 
@@ -70,6 +73,10 @@ public final class LegacyDelegateModule extends AbstractModule {
       }
    }
 
+   public <T> T activeDelegate(Class<T> type) {
+      return isEnabled() && type.isInstance(delegate) && delegate.isEnabled() ? type.cast(delegate) : null;
+   }
+
    public boolean execute(CommandSender var1, Command var2, String var3, String[] var4) {
       return this.delegate != null && this.delegate.onCommand(var1, var2, var3, var4);
    }
@@ -82,9 +89,17 @@ public final class LegacyDelegateModule extends AbstractModule {
       if (this.delegate != null) {
          this.plugin.getServer().getScheduler().cancelTasks(this.delegate);
          HandlerList.unregisterAll(this.delegate);
-         this.delegate.flushConfig();
          this.delegate.setModuleEnabled(false);
+         this.pendingFlush = this.delegate;
          this.delegate = null;
+         finishPendingFlush();
+      }
+   }
+
+   private void finishPendingFlush() {
+      if (pendingFlush != null) {
+         pendingFlush.flushBeforeReplacement();
+         pendingFlush = null;
       }
    }
 }
