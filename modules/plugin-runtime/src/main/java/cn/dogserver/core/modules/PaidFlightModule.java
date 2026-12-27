@@ -3,6 +3,7 @@ package cn.dogserver.core.modules;
 import cn.dogserver.core.AbstractModule;
 import cn.dogserver.core.DogServerCore;
 import cn.dogserver.core.YamlDataFile;
+import cn.dogserver.core.compat.MatrixAdapterVersion;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -365,6 +366,10 @@ public final class PaidFlightModule extends AbstractModule implements Listener {
    }
 
    private void grantFlightBypass(Player var1) {
+      if (!MatrixAdapterVersion.supportsCurrentLegacyBridge()) {
+         this.revokeFlightBypass(var1);
+         return;
+      }
       PermissionAttachment var2 = this.matrixBypasses.get(var1.getUniqueId());
       if (var2 == null
          || !var1.hasPermission("matrix.bypass.move")

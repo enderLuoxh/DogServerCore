@@ -9,10 +9,10 @@
     "role": "compileOnly optional external plugin API; not bundled",
     "plugin_description_excerpt": "main: net.Zrips.CMILib.CMILib\nname: CMILib\nauthor: Zrips\nversion: 1.6.1.3\nwebsite: https://www.spigotmc.org/resources/cmilib.87610/"
   },
-  "deps/plugins/[反作弊]Matrix_7.27.1.jar": {
-    "sha256": "8d72e8ae71076893a8ea452aafaa3847a63f05688f8105ff505ab2775d1e339d",
+  "deps/plugins/[反作弊]Matrix_7.27.2.jar": {
+    "sha256": "7dc8c648145b8195dccdf984da74a55c536f71554b41a53d5ec874dbafed8388",
     "role": "compileOnly optional external plugin API; not bundled",
-    "plugin_description_excerpt": "name: Matrix\nversion: '7.27.1'\nmain: me.rerere.matrix.Matrix\nwebsite: https://matrix.rip\nauthors: [RE, MIYU]"
+    "plugin_description_excerpt": "Matrix 7.27.2, inactive original local test fixture, compile-only; public API verified with javap"
   },
   "deps/plugins/[变量支持]PlaceholderAPI.jar": {
     "sha256": "fde03259f5af6938f3c33eeb4d814000a1adabf1d2304ce14970be81f609a437",
@@ -20,9 +20,9 @@
     "plugin_description_excerpt": "name: PlaceholderAPI\nmain: \"me.clip.placeholderapi.PlaceholderAPIPlugin\"\nversion: 2.12.3\nauthor: HelpChat"
   },
   "deps/plugins/[基岩互通]Geyser-Spigot.jar": {
-    "sha256": "218f6e1a09a2fe458cfd531e7295a0f19d17b00db38ceec16222e8982a4d7f21",
+    "sha256": "8f680aa87cd4fb4e8f8369584e32709610b0351cda5d094d71ec9f05a0c77829",
     "role": "compileOnly optional external plugin API; not bundled",
-    "plugin_description_excerpt": "main: org.geysermc.geyser.platform.spigot.GeyserSpigotPlugin\nname: Geyser-Spigot\nauthor: GeyserMC\nwebsite: https://geysermc.org\nversion: 2.12.1-SNAPSHOT"
+    "plugin_description_excerpt": "Geyser-Spigot 2.12.2-b1352 official candidate, installed and loaded"
   },
   "deps/plugins/[基岩认证]Floodgate-Spigot.jar": {
     "sha256": "21570aff9ce17d6983928e8552777760e1ede5050026b04c686b0ae112e6fd7e",
@@ -35,9 +35,9 @@
     "plugin_description_excerpt": "name: AuthMe\nauthors: [sgdc3, games647, Hex3l, krusic22]\nwebsite: https://github.com/AuthMe/AuthMeReloaded\nmain: fr.xephi.authme.AuthMe\nversion: 6.0.1-b2770"
   },
   "deps/plugins/[工会联盟]GuildPlugin.jar": {
-    "sha256": "7dde36990b7937ed3fd4237e7cc71afd2c0352d75f0f0323ca81e6ce4aa9b2c9",
+    "sha256": "1058e6bc5eaa361d93d5f4840315da1f2b4f88cba582293a295dd0335777e9e4",
     "role": "compileOnly optional external plugin API; not bundled",
-    "plugin_description_excerpt": "name: GuildPlugin\nversion: 1.6.6\nmain: com.guild.GuildPlugin\nauthors: [chenasyd]\nwebsite: https://github.com/chenasyd"
+    "plugin_description_excerpt": "GuildPlugin 1.6.7, installed local test baseline"
   },
   "deps/plugins/[数据包事件]packetevents-spigot-2.14.0.jar": {
     "sha256": "060087c58ec268eae7dd0eb1f17ac3bea1eaadda1693414141ff64e506091bd7",
@@ -45,9 +45,9 @@
     "plugin_description_excerpt": "name: packetevents\nversion: 2.14.0\nmain: io.github.retrooper.packetevents.PacketEventsPlugin\nauthor: retrooper"
   },
   "deps/plugins/[新版兼容]ViaVersion.jar": {
-    "sha256": "8dec6b62c7ec4f355e59175fc8eaeb825719ae8d308723617097dcaab7073531",
+    "sha256": "76868b1f77c0dfafe844120ff8048e26f899b21e3e8e1653111e4ffdff7cf67e",
     "role": "compileOnly optional external plugin API; not bundled",
-    "plugin_description_excerpt": "name: ViaVersion\nmain: com.viaversion.viaversion.ViaVersionPlugin\nauthors: [ _MylesC, creeper123123321, Gerrygames, kennytv, Matsv, EnZaXD, RK_01 ]\nversion: \"5.12.3\"\nwebsite: \"https://viaversion.com\""
+    "plugin_description_excerpt": "ViaVersion 5.13.2, installed local test baseline"
   },
   "deps/plugins/[权限管理]LuckPerms.jar": {
     "sha256": "2a6834c51830b133ec8763703391b20240f7a3b4748746503251a45d70cf1b39",
@@ -60,9 +60,9 @@
     "plugin_description_excerpt": "name: QuickShop-Hikari\nmain: com.ghostchu.quickshop.QuickShopBukkit\nauthors:\nversion: 6.3.0.3"
   },
   "deps/plugins/[经济商店]EconomyShop.jar": {
-    "sha256": "daee885fa072f8bdea182810eaf42a9ede1cb78f8d9ef040edca5eaa55c391be",
+    "sha256": "3d34b2e3da6c0ae87c4ed28d9f1c6fb45aa04284e07f1314aad39be043ec3466",
     "role": "compileOnly optional external plugin API; not bundled",
-    "plugin_description_excerpt": "name: EconomyShop\nversion: '1.1.6'\nmain: com.economyshop.EconomyShopPlugin\nauthors: [EconomyShop]"
+    "plugin_description_excerpt": "EconomyShop 1.1.6, installed local test baseline"
   },
   "deps/plugins/[经济接口]VaultUnlocked.jar": {
     "sha256": "1a6c5e3da876a9b3663d5f4e141139c96fbf1f29a19572b0bec46d27ad595341",
@@ -70,9 +70,9 @@
     "plugin_description_excerpt": "name: Vault\nversion: 2.20.2\nauthors: [cereal, Sleaker, mung3r]\nwebsite: https://tnemc.net\nmain: net.milkbowl.vault.Vault"
   },
   "deps/plugins/[行为回滚]CoreProtect.jar": {
-    "sha256": "a30b5cc7670f882e13ea6e00e5988f2545f5558c9940b06ea1a7acd5ae13c9dc",
+    "sha256": "830ae2ed497dd9859444bc7ac675b1c23f064bfdb5edeae19a5d319279c06fed",
     "role": "compileOnly optional external plugin API; not bundled",
-    "plugin_description_excerpt": "name: CoreProtect\nmain: net.coreprotect.CoreProtect\nversion: 24.1\nwebsite: http://coreprotect.net\nauthor: Intelli"
+    "plugin_description_excerpt": "CoreProtect 25.0, installed local test baseline"
   },
   "deps/plugins/[领地保护]Residence.jar": {
     "sha256": "e650955915d334914055cec5acc217c7cadcf5e561ad2e033dc3118dac261f3c",
@@ -299,8 +299,8 @@
     "coordinate": "io.netty:netty-transport-native-unix-common:4.2.16.Final",
     "role": "compileOnly official Paper runtime library"
   },
-  "runtime/libraries/io/papermc/paper/paper-api/26.3.build.271-stable/paper-api-26.3.build.271-stable.jar": {
-    "sha256": "36547ef4c5b2e4d942d92a1cf70ff08ef50713ac3d235f7f51aeb5a0c4d1395b",
+  "runtime/libraries/io/papermc/paper/paper-api/26.3.build.273-stable/paper-api-26.3.build.273-stable.jar": {
+    "sha256": "11906d2b9252f426c55c95fde27f8b799dd603104e36eca4b2f2162673d9a227",
     "role": "compileOnly local official Paper API/server types; never bundled"
   },
   "runtime/libraries/it/unimi/dsi/fastutil/8.5.18/fastutil-8.5.18.jar": {
@@ -599,7 +599,7 @@
     "role": "compileOnly official Paper runtime library"
   },
   "runtime/versions/26.3/paper-26.3.jar": {
-    "sha256": "89da03fb1180fb1f493422ed9ec19936d70b6371744f68347cc4d119d18f8fbc",
+    "sha256": "8f7a7e5bcf7c0554866b8786aa91255355f4e2f51c7b37dfb04c28a4b6488de8",
     "role": "compileOnly local official Paper API/server types; never bundled"
   }
 }

@@ -1,5 +1,5 @@
 name: DogServerCore
-version: 2.0.1
+version: 2.0.1-Matrix8-R3-Home.1
 main: cn.dogserver.core.DogServerCore
 api-version: '1.21'
 authors:

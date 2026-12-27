@@ -58,7 +58,7 @@ public final class HomeNetworkCompatibility implements Listener, AutoCloseable {
          }
       }
 
-      if (Bukkit.getPluginManager().isPluginEnabled("Matrix")) {
+      if (MatrixAdapterVersion.supportsCurrentLegacyBridge()) {
          try {
             var1.matrix = new MatrixHomeBuildListener(var0, var1.homePlayers);
          } catch (LinkageError | RuntimeException var4) {

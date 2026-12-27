@@ -6,6 +6,8 @@ import cn.dogserver.core.RuntimeConsoleQuiet;
 import cn.dogserver.core.compat.HomeNetworkCompatibility;
 import cn.dogserver.core.compat.HomeRules;
 import cn.dogserver.core.compat.MatrixApiBootstrap;
+import cn.dogserver.core.compat.MatrixJavaHome;
+import cn.dogserver.core.compat.MatrixAdapterVersion;
 import cn.dogserver.core.compat.MatrixSessionQueue;
 import cn.dogserver.core.compat.MatrixTransactionDiagnostics;
 import java.lang.reflect.Method;
@@ -34,6 +36,7 @@ implements Listener {
     private final Map<UUID, PermissionAttachment> attachments = new HashMap<UUID, PermissionAttachment>();
     private Set<String> movementWorlds = Set.of();
     private Set<String> movementChecks = Set.of();
+    private MatrixJavaHome javaHome;
     private Object matrixApi;
     private Method reloadPermissionCache;
     private Method markAsBedrockPlayer;
@@ -71,6 +74,22 @@ implements Listener {
             HomeNetworkCompatibility.enable(this.plugin);
             return;
         }
+        if (!MatrixAdapterVersion.supportsLegacyBridge(plugin)) {
+            if (MatrixJavaHome.supports(plugin)) {
+                this.javaHome = new MatrixJavaHome(this.plugin);
+                this.register(this.javaHome);
+                if (Bukkit.getPluginManager().isPluginEnabled("AuthMe")) {
+                    this.register(this.javaHome.logoutListener());
+                }
+                this.javaHome.refresh();
+                this.tasks().repeating(this.javaHome::refresh, 1L, 20L);
+                this.plugin.getLogger().info("Matrix 8 家园权限同步已启动，仅限已认证 Java 玩家在 home_world 的 move 和 interact。");
+            } else {
+                this.plugin.getLogger().warning("Matrix 版本未适配，未授予家园权限。");
+            }
+            HomeNetworkCompatibility.enable(this.plugin);
+            return;
+        }
         this.movementWorlds = this.lowerSet(this.plugin.getConfig().getStringList("matrix-compatibility.home-movement-bypass-worlds"));
         List<String> list = this.plugin.getConfig().getStringList("matrix-compatibility.home-movement-bypass-checks");
         this.movementChecks = HomeRules.buildingChecks(this.lowerSet(list.isEmpty() ? List.of("MOVE", "BADPACKETS", "BLOCK") : list), this.plugin.getConfig().getBoolean("matrix-compatibility.home-printer-scaffold-bypass", true));
@@ -89,6 +108,10 @@ implements Listener {
     @Override
     public void disable() {
         this.closing=true;
+        if (this.javaHome != null) {
+            this.javaHome.close();
+            this.javaHome = null;
+        }
         if(this.syncQueue!=null)this.syncQueue.close();
         if(this.diagnostics!=null){this.diagnostics.close();this.diagnostics=null;}
         MatrixApiBootstrap.stop(this, this.plugin);
@@ -136,6 +159,10 @@ implements Listener {
 
     private void sync(Player player) {
         if(this.closing || !player.isOnline() || Bukkit.getPlayer(player.getUniqueId())!=player)return;
+        if (!MatrixAdapterVersion.supportsCurrentLegacyBridge()) {
+            this.remove(player);
+            return;
+        }
         boolean bl = this.movementWorlds.contains(player.getWorld().getName().toLowerCase(Locale.ROOT));
         PermissionAttachment permissionAttachment = this.attachments.get(player.getUniqueId());
         if (bl && permissionAttachment == null) {
@@ -153,7 +180,7 @@ implements Listener {
     }
 
     private void applyMatrix(Player player) throws ReflectiveOperationException {
-        if(this.matrixApi==null || this.reloadPermissionCache==null)return;
+        if (!MatrixAdapterVersion.supportsCurrentLegacyBridge() || this.matrixApi==null || this.reloadPermissionCache==null)return;
         if(this.markAsBedrockPlayer!=null && !markedBedrock.contains(player.getUniqueId()) && bedrock(player)) {
             this.markAsBedrockPlayer.invoke(this.matrixApi,player);
             markedBedrock.add(player.getUniqueId());
@@ -182,8 +209,8 @@ implements Listener {
 
     private void resolveApi() throws ReflectiveOperationException {
         Plugin plugin = Bukkit.getPluginManager().getPlugin("Matrix");
-        if (plugin == null || !plugin.isEnabled()) {
-            throw new IllegalStateException("Matrix plugin is not enabled");
+        if (!MatrixAdapterVersion.supportsLegacyBridge(plugin)) {
+            throw new IllegalStateException("Matrix 7 bridge is unavailable");
         }
         ClassLoader classLoader = plugin.getClass().getClassLoader();
         Class<?> clazz = Class.forName("me.rerere.matrix.api.MatrixAPIProvider", true, classLoader);

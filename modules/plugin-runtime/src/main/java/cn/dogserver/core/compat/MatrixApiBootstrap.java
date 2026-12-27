@@ -44,10 +44,10 @@ public final class MatrixApiBootstrap {
    private static void attempt(Object var0, DogServerCore var1) {
       Integer var2 = pending.get(var0);
       if (var2 != null) {
-         if (var1.isEnabled() && Bukkit.getPluginManager().isPluginEnabled("Matrix")) {
+         if (var1.isEnabled() && MatrixAdapterVersion.supportsCurrentLegacyBridge()) {
             try {
                Plugin var3 = Bukkit.getPluginManager().getPlugin("Matrix");
-               if (var3 == null || !var3.isEnabled()) {
+               if (!MatrixAdapterVersion.supportsLegacyBridge(var3)) {
                   stop(var0, var1);
                   return;
                }

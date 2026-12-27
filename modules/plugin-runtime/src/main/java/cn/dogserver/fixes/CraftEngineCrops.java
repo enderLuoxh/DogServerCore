@@ -21,7 +21,7 @@ import org.bukkit.plugin.Plugin;
  * server-visible block id and the crop's {@code age} property, and fails closed when CraftEngine is
  * absent or the block is not one of the explicit locally verified crop block identities.
  */
-final class CraftEngineCrops {
+public final class CraftEngineCrops {
    private static final int[][] DIRECTIONS = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
    private static final String CORN = "corn_delight:corn_crop";
    private static final Set<String> CROP_IDS = Set.of(
@@ -80,7 +80,7 @@ final class CraftEngineCrops {
       return Class.forName(name, true, loader);
    }
 
-   static Class<?> eventClass() {
+   public static Class<?> eventClass() {
       try {
          return type("net.momirealms.craftengine.bukkit.api.event.CustomBlockBreakEvent");
       } catch (ClassNotFoundException | LinkageError expected) {
@@ -88,11 +88,19 @@ final class CraftEngineCrops {
       }
    }
 
+   static boolean questCrop(String id) {
+      return isCropId(id) && !id.startsWith("farmersdelight:wild_") && !"farmersdelight:sandy_shrub".equals(id);
+   }
+
+   public static Block questHarvestAnchor(Block block, Object snapshot) {
+      return questCrop(idOfState(snapshot)) ? harvestBlock(block, snapshot) : null;
+   }
+
    static boolean isCropId(String id) {
       return id != null && CROP_IDS.contains(id);
    }
 
-   static Object state(Block block) {
+   public static Object state(Block block) {
       if (block == null) {
          return null;
       }

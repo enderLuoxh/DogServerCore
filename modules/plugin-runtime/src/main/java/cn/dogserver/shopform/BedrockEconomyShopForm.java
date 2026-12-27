@@ -971,23 +971,6 @@ public final class BedrockEconomyShopForm extends LegacyPluginAdapter implements
          );
    }
 
-   private int capacity(Player var1, Material var2) {
-      int var3 = 0;
-      int var4 = var2.getMaxStackSize();
-
-      for (ItemStack var8 : var1.getInventory().getStorageContents()) {
-         if (var8 != null && !var8.getType().isAir()) {
-            if (var8.getType() == var2 && this.isPlain(var8)) {
-               var3 += var4 - var8.getAmount();
-            }
-         } else {
-            var3 += var4;
-         }
-      }
-
-      return var3;
-   }
-
    private int countPlain(Player var1, Material var2) {
       int var3 = 0;
 
@@ -1027,14 +1010,6 @@ public final class BedrockEconomyShopForm extends LegacyPluginAdapter implements
 
    private boolean isMenuClock(ItemStack var1) {
       return var1 != null && var1.hasItemMeta() && var1.getItemMeta().getPersistentDataContainer().has(this.menuClockKey, PersistentDataType.BYTE);
-   }
-
-   private void give(Player var1, Material var2, int var3) {
-      while (var3 > 0) {
-         int var4 = Math.min(var3, var2.getMaxStackSize());
-         var1.getInventory().addItem(new ItemStack(var2, var4));
-         var3 -= var4;
-      }
    }
 
    private int parseAmount(String var1) {

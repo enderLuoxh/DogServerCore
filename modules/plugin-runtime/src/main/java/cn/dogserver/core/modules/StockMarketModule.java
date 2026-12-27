@@ -552,12 +552,6 @@ public final class StockMarketModule extends AbstractModule implements Listener 
       return this.ranges.getOrDefault(var1.getUniqueId(), 96);
    }
 
-   private int held(Player var1, String var2) {
-      Market.Account var3 = this.state.accounts.get(var1.getUniqueId().toString());
-      Market.Position var4 = var3 == null ? null : var3.holdings.get(var2);
-      return var4 == null ? 0 : var4.shares;
-   }
-
    private Map<String, Integer> holdings(Player var1) {
       Market.Account var2 = this.state.accounts.get(var1.getUniqueId().toString());
       Map<String, Integer> var3 = new HashMap<>();

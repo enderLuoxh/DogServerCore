@@ -4,7 +4,14 @@ import cn.dogserver.core.AbstractModule;
 import cn.dogserver.core.DogServerCore;
 import cn.dogserver.core.EditableMessages;
 import cn.dogserver.daily.Daily;
+import cn.dogserver.fixes.CraftEngineCrops;
 import com.google.gson.Gson;
+import java.lang.reflect.Method;
+import org.bukkit.block.Block;
+import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
+import org.bukkit.event.player.PlayerEvent;
+import org.bukkit.event.server.PluginEnableEvent;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -73,6 +80,11 @@ public final class DailyQuestsModule extends AbstractModule implements Listener 
    private Economy economy;
    private Path folder;
    private boolean closed;
+   private boolean craftCropListenerRegistered;
+   private boolean craftCropFlushQueued;
+   private final Map<Block, CraftCropBreak> craftCropBreaks = new LinkedHashMap<>();
+
+   private record CraftCropBreak(Player player, Cancellable event, Block broken, String before) {}
    private Set<String> survivalWorlds = Set.of();
    private List<Daily.Definition> configuredPool = Daily.POOL;
 
@@ -127,6 +139,7 @@ public final class DailyQuestsModule extends AbstractModule implements Listener 
 
          this.folder = this.plugin.getDataFolder().toPath().resolve("data/daily-tasks");
          this.register(this);
+         this.registerCraftCropListener();
          this.tasks().repeating(() -> {
             for (DailyQuestsModule.Session var2x : new ArrayList<>(this.sessions.values())) {
                if (!var2x.writing && !var2x.blocked) {
@@ -152,6 +165,9 @@ public final class DailyQuestsModule extends AbstractModule implements Listener 
    @Override
    public void disable() {
       this.closed = true;
+      this.craftCropListenerRegistered = false;
+      this.craftCropFlushQueued = false;
+      this.craftCropBreaks.clear();
       this.forms.clear();
 
       for (DailyQuestsModule.Session var2 : this.sessions.values()) {
@@ -809,6 +825,66 @@ public final class DailyQuestsModule extends AbstractModule implements Listener 
       return var3;
    }
 
+   @SuppressWarnings("unchecked")
+   private void registerCraftCropListener() {
+      if (this.craftCropListenerRegistered) return;
+      Class<?> eventType = CraftEngineCrops.eventClass();
+      if (eventType == null || !PlayerEvent.class.isAssignableFrom(eventType) || !Cancellable.class.isAssignableFrom(eventType)) return;
+      try {
+         Method block = eventType.getMethod("bukkitBlock");
+         Method snapshot = eventType.getMethod("blockState");
+         Bukkit.getPluginManager().registerEvent((Class<? extends Event>)eventType, this, EventPriority.MONITOR,
+            (listener, event) -> {
+               if (eventType.isInstance(event)) this.craftCrop((PlayerEvent)event, block, snapshot);
+            }, this.plugin, true);
+         this.craftCropListenerRegistered = true;
+      } catch (ReflectiveOperationException | LinkageError | RuntimeException unavailable) {
+         // Optional API: leave the vanilla quest listener active.
+      }
+   }
+
+   @EventHandler
+   public void craftEngineEnabled(PluginEnableEvent event) {
+      if ("CraftEngine".equals(event.getPlugin().getName())) this.registerCraftCropListener();
+   }
+
+   private void craftCrop(PlayerEvent event, Method block, Method snapshot) {
+      Player player = event.getPlayer();
+      if (this.closed || player.getGameMode() != GameMode.SURVIVAL
+          || !this.survivalWorlds.contains(player.getWorld().getName())) return;
+      try {
+         Block broken = (Block)block.invoke(event);
+         if (broken == null) return;
+         Block anchor = CraftEngineCrops.questHarvestAnchor(broken, snapshot.invoke(event));
+         if (anchor == null) return;
+         this.craftCropBreaks.putIfAbsent(anchor, new CraftCropBreak(player, (Cancellable)event, broken, broken.getBlockData().getAsString()));
+         if (!this.craftCropFlushQueued) {
+            this.craftCropFlushQueued = true;
+            this.tasks().later(this::flushCraftCropBreaks, 1L);
+         }
+      } catch (ReflectiveOperationException ignored) {
+         // No verifiable crop snapshot means nothing is credited.
+      }
+   }
+
+   private void flushCraftCropBreaks() {
+      this.craftCropFlushQueued = false;
+      try {
+         if (this.closed) return;
+         for (CraftCropBreak harvest : this.craftCropBreaks.values()) {
+            if (confirmedCraftHarvest(harvest.event().isCancelled(), harvest.before(), harvest.broken().getBlockData().getAsString())) {
+               this.natural(harvest.player(), "CROP", 1);
+            }
+         }
+      } finally {
+         this.craftCropBreaks.clear();
+      }
+   }
+
+   static boolean confirmedCraftHarvest(boolean cancelled, String before, String after) {
+      return !cancelled && before != null && !before.equals(after);
+   }
+
    private void natural(Player var1, String var2, int var3) {
       if (var1 != null && var1.getGameMode() == GameMode.SURVIVAL && this.survivalWorlds.contains(var1.getWorld().getName())) {
          long var4 = System.currentTimeMillis();
@@ -821,7 +897,7 @@ public final class DailyQuestsModule extends AbstractModule implements Listener 
       if (var1.getBlock().getBlockData() instanceof Ageable var2
          && var2.getAge() == var2.getMaximumAge()
          && Set.of(Material.WHEAT, Material.CARROTS, Material.POTATOES, Material.BEETROOTS, Material.NETHER_WART, Material.COCOA)
-            .contains(var1.getBlock().getType())) {
+            .contains(var1.getBlock().getType()) && CraftEngineCrops.state(var1.getBlock()) == null) {
          this.natural(var1.getPlayer(), "CROP", 1);
       }
    }
