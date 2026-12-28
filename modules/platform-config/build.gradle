@@ -2,7 +2,7 @@
 // runtime. All jars are local files whose SHA-256 values are re-checked by the root
 // verifyStage1Boundary task; no repository or downloaded artifact participates.
 def paperApiJars = files(
-        rootProject.file('runtime/libraries/io/papermc/paper/paper-api/26.3.build.271-stable/paper-api-26.3.build.271-stable.jar'),
+        rootProject.file('runtime/libraries/io/papermc/paper/paper-api/26.3.build.273-stable/paper-api-26.3.build.273-stable.jar'),
         rootProject.file('runtime/libraries/org/jetbrains/annotations/26.1.0/annotations-26.1.0.jar'),
         rootProject.file('runtime/libraries/org/yaml/snakeyaml/2.2/snakeyaml-2.2.jar'),
         rootProject.file('runtime/libraries/net/kyori/adventure-api/5.2.0/adventure-api-5.2.0.jar'),
@@ -25,6 +25,7 @@ def paperApiJars = files(
 
 dependencies {
     compileOnly paperApiJars
+    testCompileOnly paperApiJars
 }
 
 

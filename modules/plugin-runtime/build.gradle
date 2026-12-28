@@ -159,3 +159,16 @@ tasks.register('templateSalesRegression', JavaExec) {
     executable = 'D:/Java/25/bin/java.exe'
 }
 check.dependsOn tasks.named('templateSalesRegression')
+
+tasks.register('matrixBoundaryRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    // Paper's public Bukkit.setServer uses Adventure 5, ahead of bundled plugin copies.
+    def adventure = files(locked.keySet().findAll { it.startsWith('runtime/libraries/net/kyori/') }.collect { rootProject.file(it) })
+    classpath = files('src/matrixBoundary/resources') + adventure + sourceSets.test.runtimeClasspath.filter {
+        it.name != 'paper-26.3.jar'
+    }
+    mainClass = 'cn.dogserver.core.MatrixBoundaryTest'
+    executable = 'D:/Java/25/bin/java.exe'
+    args rootProject.file('modules/plugin-resources/src/main/resources'), temporaryDir
+}
+check.dependsOn tasks.named('matrixBoundaryRegression')

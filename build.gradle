@@ -3,7 +3,7 @@ plugins { id 'base' }
 layout.buildDirectory = layout.projectDirectory.dir('build-gradle')
 allprojects {
     group = 'cn.dogserver'
-    version = '2.0.1'
+    version = '2.0.1-Matrix8Only-803-R3-TEST'
     repositories { } // Pure Java domains require only the JDK.
 }
 subprojects {
@@ -27,7 +27,7 @@ tasks.register('stage1Check') {
 // Official Paper runtime jars are the only external compile input in this stage. Their exact
 // SHA-256 values are pinned here; the boundary task fails on any other jar or any byte change.
 def vettedPlatformJars = [
-        'runtime/libraries/io/papermc/paper/paper-api/26.3.build.271-stable/paper-api-26.3.build.271-stable.jar': '36547ef4c5b2e4d942d92a1cf70ff08ef50713ac3d235f7f51aeb5a0c4d1395b',
+        'runtime/libraries/io/papermc/paper/paper-api/26.3.build.273-stable/paper-api-26.3.build.273-stable.jar': '11906d2b9252f426c55c95fde27f8b799dd603104e36eca4b2f2162673d9a227',
         'runtime/libraries/org/jetbrains/annotations/26.1.0/annotations-26.1.0.jar': 'ebc7aec252ed0c7d2d04c039d7f00e69f7b86b1f493c741d67b3ef31b986b054',
         'runtime/libraries/org/yaml/snakeyaml/2.2/snakeyaml-2.2.jar': '1467931448a0817696ae2805b7b8b20bfb082652bf9c4efaed528930dc49389b',
         'runtime/libraries/net/kyori/adventure-api/5.2.0/adventure-api-5.2.0.jar': '7e52fe7190be3e87b3b3f71712cfa12315fcd27109f302a7b440c12f01fae827',

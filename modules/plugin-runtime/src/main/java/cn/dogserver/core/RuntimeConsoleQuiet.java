@@ -2,7 +2,6 @@ package cn.dogserver.core;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -16,7 +15,6 @@ import org.apache.logging.log4j.core.filter.AbstractFilterable;
 public final class RuntimeConsoleQuiet extends AbstractFilter implements AutoCloseable {
    private static final Pattern MOVEMENT = Pattern.compile("^\\S+ moved (wrongly!|too quickly!.*)$");
    private final List<AbstractFilterable> attached = new ArrayList<>();
-   private final AtomicLong matrixTransactions = new AtomicLong();
 
    public RuntimeConsoleQuiet(DogServerCore var1) {
    }
@@ -36,33 +34,15 @@ public final class RuntimeConsoleQuiet extends AbstractFilter implements AutoClo
    }
 
    public static int category(String var0) {
-      if (var0 == null) {
-         return 0;
-      } else if (MOVEMENT.matcher(var0).matches()) {
-         return 1;
-      } else {
-         return !var0.startsWith("[Matrix] ")
-               || !var0.contains("'s waiting transaction queue is too long(queue:")
-                  && (!var0.startsWith("[Matrix] queue: ") || !var0.contains("recent pong ids:"))
-            ? 0
-            : 2;
-      }
+      return var0 != null && MOVEMENT.matcher(var0).matches() ? 1 : 0;
    }
 
    @Override
    public Result filter(LogEvent var1) {
       if (var1 != null && var1.getLevel() == Level.WARN && var1.getThrown() == null && var1.getThrownProxy() == null && var1.getMessage() != null) {
-         int var2 = category(var1.getMessage().getFormattedMessage());
-         if (var2 == 0) {
-            return Result.NEUTRAL;
-         } else if (var2 == 1) {
-            return Result.DENY;
-         } else {
-            return this.matrixTransactions.incrementAndGet() == 1L ? Result.NEUTRAL : Result.DENY;
-         }
-      } else {
-         return Result.NEUTRAL;
+         return category(var1.getMessage().getFormattedMessage()) == 1 ? Result.DENY : Result.NEUTRAL;
       }
+      return Result.NEUTRAL;
    }
 
    @Override

@@ -1,9 +1,6 @@
-// Pure-JDK classes recovered from rc14 via CFR: PriceCurve, BountyPayouts, TransactionWindow.
+// Pure-JDK classes recovered from rc14 via CFR: PriceCurve, BountyPayouts.
 // The regression loads the untouched rc14 baseline classes through an isolated loader and
 // compares signatures, state and observable behavior with this build.
-
-// MatrixSessionQueue scheduling retry/cancel/close scenarios, compared event-by-event
-// against the untouched rc14 class loaded in a separate class loader.
 
 // CoreModule default reload plus QQ-gateway log classification / outage arithmetic.
 // The gateway helpers are pure JDK; no network, binding or credential code is loaded.

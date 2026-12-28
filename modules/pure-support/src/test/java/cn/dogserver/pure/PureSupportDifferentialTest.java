@@ -23,7 +23,6 @@ public final class PureSupportDifferentialTest {
         "cn.dogserver.buyback.PriceCurve",
         "cn.dogserver.core.modules.BountyPayouts",
         "cn.dogserver.core.modules.BountyPayouts$Settlement",
-        "cn.dogserver.core.compat.TransactionWindow"
     };
     private static MessageDigest digest;
     private static int checks;
@@ -44,7 +43,6 @@ public final class PureSupportDifferentialTest {
             }
             priceCurve(oldClasses, newClasses);
             bountyPayouts(oldClasses, newClasses);
-            transactionWindow(oldClasses, newClasses);
         }
         System.out.println("PURE_SUPPORT_DIFFERENTIAL_PASS checks=" + checks + " digest=" + hex(digest.digest()));
     }
@@ -264,54 +262,6 @@ public final class PureSupportDifferentialTest {
         Method method = settlement.getClass().getDeclaredMethod("refundCents");
         method.setAccessible(true);
         return method.invoke(settlement);
-    }
-
-    private static void transactionWindow(Map<String, Class<?>> oldClasses, Map<String, Class<?>> newClasses) throws Exception {
-        String name = "cn.dogserver.core.compat.TransactionWindow";
-        Class<?> oldClass = oldClasses.get(name);
-        Class<?> newClass = newClasses.get(name);
-        Object oldWindow = oldClass.getDeclaredConstructor().newInstance();
-        Object newWindow = newClass.getDeclaredConstructor().newInstance();
-        Method oldSnapshot = oldClass.getDeclaredMethod("snapshot", long.class);
-        Method newSnapshot = newClass.getDeclaredMethod("snapshot", long.class);
-        oldSnapshot.setAccessible(true);
-        newSnapshot.setAccessible(true);
-        Method oldRecord = oldClass.getDeclaredMethod("record", long.class, boolean.class, boolean.class);
-        Method newRecord = newClass.getDeclaredMethod("record", long.class, boolean.class, boolean.class);
-        oldRecord.setAccessible(true);
-        newRecord.setAccessible(true);
-        Field oldEpoch = oldClass.getDeclaredField("epoch");
-        Field newEpoch = newClass.getDeclaredField("epoch");
-        Field oldCounts = oldClass.getDeclaredField("counts");
-        Field newCounts = newClass.getDeclaredField("counts");
-        Field oldLastPong = oldClass.getDeclaredField("lastPong");
-        Field newLastPong = newClass.getDeclaredField("lastPong");
-        for (Field field : List.of(oldEpoch, newEpoch, oldCounts, newCounts, oldLastPong, newLastPong)) field.setAccessible(true);
-        eq("TransactionWindow.initial-snapshot", invoke(oldSnapshot, oldWindow, 0L), invoke(newSnapshot, newWindow, 0L));
-        long[] special = {-1000, -61, -60, -59, -11, -10, -5, -1, 0, 1, 4, 5, 6, 59, 60, 61, 3599, 3600, 3601, 1000000000000L};
-        Random random = new Random(20261203L);
-        for (int i = 0; i < 1200; i++) {
-            long time = i < special.length ? special[i] : random.nextLong(-10000, 10000);
-            boolean first = random.nextBoolean();
-            boolean second = random.nextBoolean();
-            invoke(oldRecord, oldWindow, time, first, second);
-            invoke(newRecord, newWindow, time, first, second);
-            eq("TransactionWindow.state#" + i, windowState(oldEpoch, oldCounts, oldLastPong, oldWindow), windowState(newEpoch, newCounts, newLastPong, newWindow));
-            if (i % 7 == 0) {
-                long at = i % 3 == 0 ? time : time + random.nextLong(-300, 300);
-                eq("TransactionWindow.snapshot#" + i + "@" + at, invoke(oldSnapshot, oldWindow, at), invoke(newSnapshot, newWindow, at));
-            }
-        }
-    }
-
-    private static String windowState(Field epoch, Field counts, Field lastPong, Object window) throws Exception {
-        long[] epochValues = (long[]) epoch.get(window);
-        long[][] countValues = (long[][]) counts.get(window);
-        StringBuilder builder = new StringBuilder();
-        builder.append(Arrays.toString(epochValues)).append('|');
-        builder.append(Arrays.deepToString(countValues)).append('|');
-        builder.append(lastPong.get(window));
-        return builder.toString();
     }
 
     private static double callDouble(Class<?> type, Object target, String name, Object... args) throws Exception {

@@ -10,7 +10,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -25,10 +24,8 @@ public final class HomeNetworkCompatibility implements Listener, AutoCloseable {
    private static final Map<DogServerCore, HomeNetworkCompatibility> INSTANCES = new IdentityHashMap<>();
    private final DogServerCore plugin;
    private final Set<String> worlds;
-   private final Set<UUID> homePlayers = ConcurrentHashMap.newKeySet();
    private final ModuleTaskScope tasks;
    private ViaHomePacketPolicy via;
-   private AutoCloseable matrix;
    private volatile boolean closed;
 
    private HomeNetworkCompatibility(DogServerCore var1) {
@@ -36,6 +33,7 @@ public final class HomeNetworkCompatibility implements Listener, AutoCloseable {
       this.tasks = new ModuleTaskScope(var1);
       HashSet var2 = new HashSet();
 
+      // Existing Paper/Via world list. Matrix permissions never read this list.
       for (String var4 : var1.getConfig().getStringList("matrix-compatibility.home-movement-bypass-worlds")) {
          if (var4 != null && !var4.isBlank()) {
             var2.add(var4.trim().toLowerCase(Locale.ROOT));
@@ -58,19 +56,11 @@ public final class HomeNetworkCompatibility implements Listener, AutoCloseable {
          }
       }
 
-      if (Bukkit.getPluginManager().isPluginEnabled("Matrix")) {
-         try {
-            var1.matrix = new MatrixHomeBuildListener(var0, var1.homePlayers);
-         } catch (LinkageError | RuntimeException var4) {
-            var0.getLogger().warning("家园建造告警兼容未启用：" + var4.getClass().getSimpleName());
-         }
-      }
-
       for (Player var3 : Bukkit.getOnlinePlayers()) {
          var1.update(var3);
       }
 
-      var0.getLogger().info("家园建造兼容已启用：仅限 " + var1.worlds + "；战斗检测、其他世界和无效数据包校验保留。");
+      var0.getLogger().info("家园 Paper/Via 网络兼容世界：" + var1.worlds + "。");
    }
 
    public static void disable(DogServerCore var0) {
@@ -87,12 +77,6 @@ public final class HomeNetworkCompatibility implements Listener, AutoCloseable {
    private void update(Player var1) {
       if (!this.closed) {
          boolean var2 = this.home(var1);
-         if (var2) {
-            this.homePlayers.add(var1.getUniqueId());
-         } else {
-            this.homePlayers.remove(var1.getUniqueId());
-         }
-
          if (this.via != null) {
             this.via.update(var1.getUniqueId(), var2);
          }
@@ -123,7 +107,6 @@ public final class HomeNetworkCompatibility implements Listener, AutoCloseable {
 
    @EventHandler(priority = EventPriority.MONITOR)
    public void onQuit(PlayerQuitEvent var1) {
-      this.homePlayers.remove(var1.getPlayer().getUniqueId());
       if (this.via != null) {
          this.via.update(var1.getPlayer().getUniqueId(), false);
       }
@@ -152,14 +135,6 @@ public final class HomeNetworkCompatibility implements Listener, AutoCloseable {
          this.via.close();
       }
 
-      if (this.matrix != null) {
-         try {
-            this.matrix.close();
-         } catch (Exception var2) {
-         }
-      }
-
-      this.homePlayers.clear();
       HomeTickBoundary.close(this.plugin);
    }
 }

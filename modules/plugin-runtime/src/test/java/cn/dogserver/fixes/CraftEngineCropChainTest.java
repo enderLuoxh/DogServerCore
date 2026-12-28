@@ -21,6 +21,7 @@ public final class CraftEngineCropChainTest {
 
    public static void main(String[] args) {
       cropIdsAreExplicit();
+      questHarvestRequiresCompletedMatureCrop();
       addedCropsUseConfiguredMatureAges();
       actualBreakTraversalUsesOneAnchorPerPlant();
       onlyMatchingMatureNeighboursExpand();
@@ -28,6 +29,26 @@ public final class CraftEngineCropChainTest {
       failedBreakIsTraversalBarrier();
       nonCropIdsNeverMatch();
       System.out.println("CRAFT_ENGINE_CROP_CHAIN_PASS checks=" + checks);
+   }
+
+   private static void questHarvestRequiresCompletedMatureCrop() {
+      check("cabbage is a farmed quest crop", CraftEngineCrops.questCrop("farmersdelight:cabbages"), true);
+      check("corn is a farmed quest crop", CraftEngineCrops.questCrop("corn_delight:corn_crop"), true);
+      check("rice is a farmed quest crop", CraftEngineCrops.questCrop("farmersdelight:rice"), true);
+      check("no quest credit for wild cabbage", CraftEngineCrops.questCrop("farmersdelight:wild_cabbages"), false);
+      check("no quest credit for decoration", CraftEngineCrops.questCrop("farmersdelight:sandy_shrub"), false);
+      check("no quest credit for a crate", CraftEngineCrops.questCrop("veggiesdelight:bellpepper_crate"), false);
+      try {
+         var run = Class.forName("cn.dogserver.core.modules.DailyQuestsModule").getDeclaredMethod(
+             "confirmedCraftHarvest", boolean.class, String.class, String.class);
+         run.setAccessible(true);
+         check("committed break counts", run.invoke(null, false, "mature", "air"), true);
+         check("committed replant counts", run.invoke(null, false, "mature", "seedling"), true);
+         check("land protection prevents quest credit", run.invoke(null, true, "mature", "air"), false);
+         check("unchanged crop does not count", run.invoke(null, false, "mature", "mature"), false);
+      } catch (ReflectiveOperationException error) {
+         throw new AssertionError(error);
+      }
    }
 
    private static void cropIdsAreExplicit() {

@@ -965,27 +965,6 @@ public final class BountyMarketModule extends AbstractModule implements Listener
       }
    }
 
-   private void listChat(Player var1) {
-      List var2 = this.visible();
-      var1.sendMessage("§6§l玩家悬赏 §7(" + var2.size() + " 条进行中)");
-
-      for (String var4 : (java.lang.Iterable<String>) var2.stream().limit(20L).toList()) {
-         var1.sendMessage(
-            "§e#"
-               + var4
-               + " §f"
-               + this.description(var4)
-               + " §6"
-               + this.data.getDouble(this.root(var4) + ".reward")
-               + " 狗头币 §7["
-               + this.displayStatus(var4)
-               + "]"
-         );
-      }
-
-      var1.sendMessage("§7使用 /dogbounty view <编号> 查看操作。");
-   }
-
    private void view(Player var1, String var2) {
       if (!this.data.contains(this.root(var2))) {
          var1.sendMessage("§c悬赏不存在。");

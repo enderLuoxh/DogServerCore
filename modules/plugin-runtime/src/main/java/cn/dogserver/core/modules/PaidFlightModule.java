@@ -4,11 +4,9 @@ import cn.dogserver.core.AbstractModule;
 import cn.dogserver.core.DogServerCore;
 import cn.dogserver.core.YamlDataFile;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
@@ -29,13 +27,11 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
-import org.bukkit.permissions.PermissionAttachment;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.geysermc.floodgate.api.FloodgateApi;
 
 public final class PaidFlightModule extends AbstractModule implements Listener {
    private static final String PULSE_JOB_ID = "paid-flight-enforcement";
-   private final Map<UUID, PermissionAttachment> matrixBypasses = new HashMap<>();
    private Economy economy;
    private NamespacedKey miningKey;
    private YamlDataFile state;
@@ -74,10 +70,8 @@ public final class PaidFlightModule extends AbstractModule implements Listener {
 
       for (Player var2 : this.plugin.getServer().getOnlinePlayers()) {
          this.removeMiningFix(var2);
-         this.revokeFlightBypass(var2);
       }
 
-      this.matrixBypasses.clear();
       if (this.state != null) {
          this.state.saveNow();
          this.state = null;
@@ -189,7 +183,6 @@ public final class PaidFlightModule extends AbstractModule implements Listener {
          this.setRemaining(var1, 0L);
          this.setActiveUntil(var1, System.currentTimeMillis() + var2 * 1000L);
          this.setFlightEnabled(var1, true);
-         this.grantFlightBypass(var1);
          var1.setAllowFlight(true);
          var1.sendMessage(this.plugin.language().text("flight.enabled", Map.of("remaining", this.formatSeconds(var2))));
          this.saveState();
@@ -202,7 +195,6 @@ public final class PaidFlightModule extends AbstractModule implements Listener {
       this.setActiveUntil(var1, 0L);
       this.setFlightEnabled(var1, false);
       this.removeMiningFix(var1);
-      this.revokeFlightBypass(var1);
       if (!this.isCreative(var1)) {
          if (var1.isFlying()) {
             var1.setFlying(false);
@@ -290,7 +282,6 @@ public final class PaidFlightModule extends AbstractModule implements Listener {
    @EventHandler
    public void onQuit(PlayerQuitEvent var1) {
       this.removeMiningFix(var1.getPlayer());
-      this.revokeFlightBypass(var1.getPlayer());
    }
 
    @EventHandler
@@ -328,16 +319,13 @@ public final class PaidFlightModule extends AbstractModule implements Listener {
    }
 
    private void restore(Player var1) {
-      if (!var1.isOnline()) {
-         this.matrixBypasses.remove(var1.getUniqueId());
-      } else {
+      if (var1.isOnline()) {
          if (var1.isDead()) {
             return;
          }
 
          if (this.isCreative(var1)) {
             this.removeMiningFix(var1);
-            this.revokeFlightBypass(var1);
          } else if (!this.isAllowedWorld(var1)) {
             if (this.isFlightEnabled(var1)) {
                this.pause(var1, false);
@@ -345,7 +333,6 @@ public final class PaidFlightModule extends AbstractModule implements Listener {
                this.revokeOutsideAllowedWorld(var1);
             }
          } else if (this.isFlightEnabled(var1) && this.remaining(var1) > 0L) {
-            this.grantFlightBypass(var1);
             var1.setAllowFlight(true);
             this.updateMiningFix(var1);
          } else {
@@ -356,43 +343,11 @@ public final class PaidFlightModule extends AbstractModule implements Listener {
 
    private void revokeOutsideAllowedWorld(Player var1) {
       this.removeMiningFix(var1);
-      this.revokeFlightBypass(var1);
       if (var1.isFlying()) {
          var1.setFlying(false);
       }
 
       var1.setAllowFlight(false);
-   }
-
-   private void grantFlightBypass(Player var1) {
-      PermissionAttachment var2 = this.matrixBypasses.get(var1.getUniqueId());
-      if (var2 == null
-         || !var1.hasPermission("matrix.bypass.move")
-         || !var1.hasPermission("matrix.bypass.block")
-         || !var1.hasPermission("matrix.bypass.velocity")) {
-         if (var2 != null) {
-            this.revokeFlightBypass(var1);
-         }
-
-         PermissionAttachment var3 = var1.addAttachment(this.plugin);
-         var3.setPermission("matrix.bypass.move", true);
-         var3.setPermission("matrix.bypass.block", true);
-         var3.setPermission("matrix.bypass.velocity", true);
-         var1.recalculatePermissions();
-         this.matrixBypasses.put(var1.getUniqueId(), var3);
-      }
-   }
-
-   private void revokeFlightBypass(Player var1) {
-      PermissionAttachment var2 = this.matrixBypasses.remove(var1.getUniqueId());
-      if (var2 != null) {
-         try {
-            var1.removeAttachment(var2);
-         } catch (IllegalArgumentException var4) {
-         }
-
-         var1.recalculatePermissions();
-      }
    }
 
    private long remaining(Player var1) {
