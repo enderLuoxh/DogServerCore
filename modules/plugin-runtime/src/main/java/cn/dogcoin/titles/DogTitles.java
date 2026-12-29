@@ -95,7 +95,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
             }
          }, this));
          this.registerPlaceholders();
-         this.core().commonPulse().register("titles-expiry-sync", 1200L, () -> this.getServer().getOnlinePlayers().forEach(this::syncSelectedTitle));
+         this.core().kernel().onSecondGrid("titles", "titles-expiry-sync", 1200L, () -> this.getServer().getOnlinePlayers().forEach(this::syncSelectedTitle));
          this.getLogger().info("[称号系统] v1.4.3 已启用：Java/基岩动态菜单、限时购买、权限化称号管理与发放审计。");
       } else {
          throw new IllegalStateException("未找到 Vault 或 LuckPerms 服务");
@@ -144,7 +144,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
 
    @Override
    public void onDisable() {
-      this.core().commonPulse().unregister("titles-expiry-sync");
+      this.core().kernel().cancel("titles", "titles-expiry-sync");
       if (this.placeholderExpansion != null) {
          this.placeholderExpansion.unregister();
          this.placeholderExpansion = null;

@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.function.Supplier;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
-import org.bukkit.event.HandlerList;
 
 public final class LegacyDelegateModule extends AbstractModule {
    private final String id;
@@ -87,8 +86,8 @@ public final class LegacyDelegateModule extends AbstractModule {
 
    private void cleanup() {
       if (this.delegate != null) {
-         this.plugin.getServer().getScheduler().cancelTasks(this.delegate);
-         HandlerList.unregisterAll(this.delegate);
+         this.delegate.cancelOwnTasks();
+         this.delegate.unregisterOwnListeners();
          this.delegate.setModuleEnabled(false);
          this.pendingFlush = this.delegate;
          this.delegate = null;

@@ -12,6 +12,7 @@ public final class RegionPruneTest {
     private static final ChunkIndex.Key KEEP = new ChunkIndex.Key("survival_world", -31, -32);
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("dogcore-region-prune-");
+        ChunkCycleTest.run(root.resolve("cycle"));
         Path region = root.resolve("world/region"); Files.createDirectories(region);
         Path file = region.resolve("r.-1.-1.mca");
         byte[] original = fixture(); Files.write(file, original);
@@ -30,14 +31,33 @@ public final class RegionPruneTest {
 
         Path entities = root.resolve("world/entities"); Files.createDirectories(entities);
         Files.write(file, original); Files.write(entities.resolve(file.getFileName()), original);
-        refused(region, file, "entity candidate refuses entire file", original);
+        refused(region, file, "entity candidate remains intact", original);
         Files.delete(entities.resolve(file.getFileName()));
         Path poi = root.resolve("world/poi"); Files.createDirectories(poi);
         Files.write(poi.resolve(file.getFileName()), original);
-        refused(region, file, "POI candidate refuses entire file", original);
+        refused(region, file, "POI candidate remains intact", original);
         Files.delete(poi.resolve(file.getFileName()));
         Path external = region.resolve("c.-32.-32.mcc"); Files.write(external, new byte[]{1});
-        refused(region, file, "external candidate refuses entire file", original); Files.delete(external);
+        refused(region, file, "external candidate remains intact", original); Files.delete(external);
+        // Two candidates in one file: the protected sibling used to veto the removable one.
+        byte[] oneEntity = original.clone();
+        ByteBuffer.wrap(oneEntity).putInt(0,0);
+        Files.write(entities.resolve(file.getFileName()), oneEntity);
+        var mixed = RegionPrune.delete(region,List.of(REMOVE,KEEP),budget());
+        check(mixed.failed()==0 && mixed.cleared().equals(List.of(REMOVE)) && mixed.absent().isEmpty()
+              && mixed.attempted().equals(List.of(REMOVE,KEEP)), "mixed batch only removes the unprotected slot");
+        byte[] first = Files.readAllBytes(file);
+        check(ByteBuffer.wrap(first).getInt(4)!=0 && Arrays.equals(oneEntity, Files.readAllBytes(entities.resolve(file.getFileName()))),
+              "protected terrain survives and entities bytes unchanged");
+        var repeat = RegionPrune.delete(region,List.of(KEEP),budget());
+        check(repeat.failed()==0 && repeat.cleared().isEmpty() && Arrays.equals(first,Files.readAllBytes(file)),
+              "second pass has nothing new to delete");
+        Files.write(file,original);
+        Files.write(entities.resolve(file.getFileName()), new byte[]{0,1});
+        var corruptRelated = RegionPrune.delete(region,List.of(REMOVE,KEEP),budget());
+        check(corruptRelated.failed()==2 && corruptRelated.cleared().isEmpty() && Arrays.equals(original,Files.readAllBytes(file)),
+              "malformed entity header fails closed for the affected region");
+        Files.delete(entities.resolve(file.getFileName()));
         byte[] malformed = original.clone(); ByteBuffer.wrap(malformed).putInt(4, (2<<8)|1);
         Files.write(file, malformed); refused(region, file, "overlap refuses whole file", malformed);
         malformed = original.clone(); malformed[7*4096+4] = (byte)130;
@@ -63,7 +83,7 @@ public final class RegionPruneTest {
         System.out.println("RegionPrune checks passed: " + checks + "; fixture=" + root);
     }
     private static RegionPrune.Budget budget() { return new RegionPrune.Budget(8, 64L * 1024 * 1024); }
-    private static byte[] fixture() {
+    static byte[] fixture() {
         byte[] bytes = new byte[10*4096]; ByteBuffer b = ByteBuffer.wrap(bytes);
         b.putInt(0,(2<<8)|2); b.putInt(4,(7<<8)|2);
         b.putInt(4096,123); b.putInt(4100,123456);

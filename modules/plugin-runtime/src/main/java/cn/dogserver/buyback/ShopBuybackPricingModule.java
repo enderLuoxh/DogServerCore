@@ -1,6 +1,7 @@
 package cn.dogserver.buyback;
 
 import cn.dogserver.core.AbstractModule;
+import cn.dogserver.core.CoreKernel;
 import cn.dogserver.core.DogServerCore;
 import com.economyshop.EconomyShopPlugin;
 import com.economyshop.ProFeatures;
@@ -26,10 +27,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.scheduler.BukkitTask;
 
 public final class ShopBuybackPricingModule extends AbstractModule {
    private static final String CONFIG = "shop-buyback-pricing.";
@@ -52,8 +51,8 @@ public final class ShopBuybackPricingModule extends AbstractModule {
    private boolean bootstrapSubmitted;
    private boolean recipeGuardWarned;
    private int discountedBuyItems;
-   private BukkitTask itemSyncTask;
-   private BukkitTask stateSaveTask;
+   private CoreKernel.Cancellation itemSyncTask;
+   private CoreKernel.Cancellation stateSaveTask;
 
    public ShopBuybackPricingModule(DogServerCore var1) {
       super(var1);
@@ -219,8 +218,8 @@ public final class ShopBuybackPricingModule extends AbstractModule {
          this.featuresField.set(this.shop, this.pricingFeatures);
          this.ready = true;
          this.saveSnapshotAsync();
-         this.itemSyncTask = Bukkit.getScheduler().runTaskTimer(this.plugin, this::synchronizeItemsSafely, 1200L, 1200L);
-         this.stateSaveTask = Bukkit.getScheduler().runTaskTimer(this.plugin, this::saveSnapshotAsync, 2400L, 2400L);
+         this.itemSyncTask = this.tasks().repeating(this::synchronizeItemsSafely, 1200L, 1200L);
+         this.stateSaveTask = this.tasks().repeating(this::saveSnapshotAsync, 2400L, 2400L);
          this.plugin
             .getLogger()
             .info(
@@ -456,11 +455,11 @@ public final class ShopBuybackPricingModule extends AbstractModule {
       this.ready = false;
       this.bootstrapSubmitted = false;
       if (this.itemSyncTask != null) {
-         this.itemSyncTask.cancel();
+         this.tasks().cancel(this.itemSyncTask);
       }
 
       if (this.stateSaveTask != null) {
-         this.stateSaveTask.cancel();
+         this.tasks().cancel(this.stateSaveTask);
       }
 
       this.itemSyncTask = null;

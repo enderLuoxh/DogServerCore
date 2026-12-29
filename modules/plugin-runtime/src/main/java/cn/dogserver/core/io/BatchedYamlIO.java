@@ -1,5 +1,7 @@
 package cn.dogserver.core.io;
 
+import cn.dogserver.core.CoreKernel;
+import cn.dogserver.core.DogServerCore;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -34,7 +36,6 @@ import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.bukkit.configuration.serialization.ConfigurationSerialization;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitTask;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.DumperOptions.FlowStyle;
@@ -258,7 +259,7 @@ public final class BatchedYamlIO {
       CompletableFuture<Void> requestedFuture;
       Consumer<String> requestedCommit;
       BatchedYamlIO.Capture capture;
-      BukkitTask pump;
+      CoreKernel.Cancellation pump;
       final Object workLock = new Object();
       BatchedYamlIO.Capture queued;
       final List<CompletableFuture<Void>> queuedFutures = new ArrayList<>();
@@ -278,7 +279,11 @@ public final class BatchedYamlIO {
          }
 
          if (var2 && this.pump == null) {
-            this.pump = Bukkit.getScheduler().runTaskTimer(this.service.plugin, this::tick, 1L, 1L);
+            if (this.service.plugin instanceof DogServerCore core) {
+               this.pump = core.kernel().exact("batched-yaml", this.target.toString(), 1, 1, this::tick);
+            } else {
+               this.pump = Bukkit.getScheduler().runTaskTimer(this.service.plugin, this::tick, 1L, 1L)::cancel;
+            }
          }
 
          return this.requestedFuture;

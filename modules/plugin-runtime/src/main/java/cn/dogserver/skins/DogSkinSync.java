@@ -184,7 +184,7 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
             this.javaSkinBridge.start();
             this.getLogger().info("Java 观看基岩皮肤桥接已启用：原始皮肤内容缓存 / PacketEvents 定向下发 / MineSkin 签名。");
             Bukkit.getOnlinePlayers().stream().filter(this::looksBedrock).forEach(var1x -> this.javaSkinBridge.markBedrock(var1x.getUniqueId()));
-            this.core().commonPulse().register("skin-java-viewers", 200L, () -> {
+            this.core().kernel().onSecondGrid("skin-sync", "skin-java-viewers", 200L, () -> {
                for (Player var2x : Bukkit.getOnlinePlayers()) {
                   GeyserConnection var3x = this.geyserConnection(var2x.getUniqueId());
                   if (var3x != null) {
@@ -203,7 +203,7 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
          Bukkit.getPluginManager().registerEvents(new DogSkinSync.AuthMeHook(), this);
       }
 
-      this.core().commonPulse().register("skin-state-save", 600L, this::saveStateIfDirty);
+      this.core().kernel().onSecondGrid("skin-sync", "skin-state-save", 600L, this::saveStateIfDirty);
       Bukkit.getScheduler().runTaskLater(this, () -> Bukkit.getOnlinePlayers().forEach(this::handlePlayer), 40L);
       this.getLogger().info("Java 皮肤获取/上传与 Java 观看基岩皮肤桥接已启用；基岩自身换肤由客户端和 Geyser 管理。");
       this.getLogger().info("请移除独立 GeyserSkinManager 与 SkinsRestorer，避免多个插件重复修改玩家档案。");
@@ -216,8 +216,8 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
       this.deferredProfiles.clear();
       this.forcedRefreshes.clear();
       this.manualBedrockFetches.clear();
-      this.core().commonPulse().unregister("skin-state-save");
-      this.core().commonPulse().unregister("skin-java-viewers");
+      this.core().kernel().cancel("skin-sync", "skin-state-save");
+      this.core().kernel().cancel("skin-sync", "skin-java-viewers");
       if (this.javaSkinBridge != null) {
          this.javaSkinBridge.close();
          this.javaSkinBridge = null;
@@ -226,7 +226,7 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
       this.desiredJavaSkins.clear();
       this.javaSkinRetryAt.clear();
       this.javaSkinAttempts.clear();
-      Bukkit.getScheduler().cancelTasks(this);
+      this.cancelOwnTasks();
       this.saveCache(true);
       this.saveAssignments(true);
       this.savePlayerCacheKeys(true);

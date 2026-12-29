@@ -2,6 +2,7 @@ package cn.dogserver.core.modules;
 
 import cn.dogserver.core.AbstractModule;
 import cn.dogserver.core.DogServerCore;
+import cn.dogserver.core.CoreKernel.Slot;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -53,15 +54,15 @@ public final class BedrockItemGuardModule extends AbstractModule implements List
       long var3 = Math.max(20L, var1.getLong(var2 + "audit-interval-ticks", 100L));
       this.register(this);
       this.plugin
-         .commonPulse()
-         .register("bedrock-item-guard:audit", var3, () -> this.plugin.getServer().getOnlinePlayers().forEach(var1x -> this.sanitize(var1x, "周期检查")));
+         .kernel()
+         .onSecondGrid(this.id(), "bedrock-item-guard:audit", Slot.T0, var3, () -> this.plugin.getServer().getOnlinePlayers().forEach(var1x -> this.sanitize(var1x, "周期检查")));
       this.plugin.getServer().getOnlinePlayers().forEach(var1x -> this.sanitize(var1x, "模块启用"));
    }
 
    @Override
    public void disable() {
       this.unregister(this);
-      this.plugin.commonPulse().unregister("bedrock-item-guard:audit");
+      this.plugin.kernel().cancel(this.id(), "bedrock-item-guard:audit");
       this.lastNoticeAt.clear();
    }
 

@@ -1,5 +1,5 @@
 // Source-only Bukkit/runtime composition. No baseline Core or ASM assembly input.
-def locked = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/dependencies/runtime-dependencies.json'))
+def locked = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/dependencies/target-runtime.json'))
 dependencies {
     implementation project(':menu-domain')
     implementation project(':qrtp-validation')
@@ -159,3 +159,11 @@ tasks.register('templateSalesRegression', JavaExec) {
     executable = 'D:/Java/25/bin/java.exe'
 }
 check.dependsOn tasks.named('templateSalesRegression')
+
+tasks.register('cumulusAbiRegression', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cn.dogserver.core.ModuleRegistryCumulusTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('cumulusAbiRegression')

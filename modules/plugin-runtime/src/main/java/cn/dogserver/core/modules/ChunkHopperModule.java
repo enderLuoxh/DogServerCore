@@ -100,7 +100,7 @@ public final class ChunkHopperModule extends AbstractModule implements Listener 
          }
       }
 
-      this.plugin.commonPulse().register("chunk-hopper", 20L, this::pulse);
+      this.plugin.kernel().onSecondGrid(this.id(), "chunk-hopper", 20L, this::pulse);
    }
 
    @Override
@@ -110,7 +110,7 @@ public final class ChunkHopperModule extends AbstractModule implements Listener 
       this.sessions.clear();
       this.sessionBlocks.clear();
       this.turns.clear();
-      this.plugin.commonPulse().unregister("chunk-hopper");
+      this.plugin.kernel().cancel(this.id(), "chunk-hopper");
       this.active.clear();
       this.rotation.clear();
       this.cursors.clear();

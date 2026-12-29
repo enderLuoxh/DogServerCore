@@ -28,7 +28,7 @@ final class ChunkIndex implements AutoCloseable {
     static final long STAY_LIMIT_MS = 600_000L;
     static final long QUIET_AGE_MS = 604_800_000L;
     static final int REPORT_LIMIT = 5_000;
-    static final int DELETE_PAGE = 512; // per dimension per run
+    static final int DELETE_PAGE = 512; // per dimension per page
     private static final String CANDIDATE_PREDICATE =
             " WHERE dimension=? AND protected=0 AND stay_ms<600000 AND visited<=? AND created<=?";
 
@@ -205,12 +205,16 @@ final class ChunkIndex implements AutoCloseable {
     }
 
     /**
-     * The same rows {@link #scan} reports, as keys, capped at {@link #DELETE_LIMIT}.
+     * The same rows {@link #scan} reports, as keys, capped at {@link #DELETE_PAGE}.
      *
      * <p>Callers must run this again after the dimensions were unloaded; a result taken while the
      * worlds were still loaded is only a preview and must not feed a deletion.</p>
      */
     List<Candidate> candidates(long now, String dimension) throws SQLException {
+        return cycle(now, dimension).next();
+    }
+
+    Cycle cycle(long now, String dimension) throws SQLException {
         if (priorGap) throw new SQLException("Tracking has an unverified gap");
         Candidate cursor = null;
         try (var q = db.prepareStatement("SELECT visited,created,x,z FROM cleanup_cursor WHERE dimension=?")) {
@@ -220,25 +224,55 @@ final class ChunkIndex implements AutoCloseable {
                         row.getLong(1), row.getLong(2));
             }
         }
-        List<Candidate> page = page(now, dimension, cursor);
-        return page.isEmpty() && cursor != null ? page(now, dimension, null) : page;
+        return new Cycle(now, dimension, cursor);
     }
 
-    private List<Candidate> page(long now, String dimension, Candidate cursor) throws SQLException {
+    // Single index worker, fixed eligibility time, unloaded worlds. The persisted cursor
+    // may advance while scanning; the original split point must never move with it.
+    final class Cycle {
+        private final long now;
+        private final String dimension;
+        private final Candidate pivot;
+        private Candidate after;
+        private boolean wrapped, done;
+
+        Cycle(long now, String dimension, Candidate pivot) {
+            this.now = now;
+            this.dimension = dimension;
+            this.pivot = after = pivot;
+        }
+
+        List<Candidate> next() throws SQLException {
+            if (done) return List.of();
+            var rows = page(now, dimension, after, wrapped ? pivot : null);
+            if (rows.isEmpty() && pivot != null && !wrapped) {
+                wrapped = true;
+                rows = page(now, dimension, null, pivot);
+            }
+            if (rows.isEmpty()) done = true;
+            else after = rows.getLast();
+            return rows;
+        }
+    }
+
+    private List<Candidate> page(long now, String dimension, Candidate cursor, Candidate through) throws SQLException {
         var found = new ArrayList<Candidate>();
         try (var q = db.prepareStatement("SELECT x,z,visited,created FROM chunks" + CANDIDATE_PREDICATE
+                + (through == null ? "" : " AND (visited,created,x,z)<=(?,?,?,?)")
                 + (cursor == null ? "" : " AND (visited,created,x,z)>(?,?,?,?)")
                 + " ORDER BY visited,created,x,z LIMIT ?")) {
             q.setString(1, dimension);
             q.setLong(2, now - QUIET_AGE_MS);
             q.setLong(3, now - QUIET_AGE_MS);
-            if (cursor != null) {
-                q.setLong(4, cursor.visited());
-                q.setLong(5, cursor.created());
-                q.setInt(6, cursor.key().x());
-                q.setInt(7, cursor.key().z());
+            int param = 4;
+            for (Candidate bound : new Candidate[]{through, cursor}) {
+                if (bound == null) continue;
+                q.setLong(param++, bound.visited());
+                q.setLong(param++, bound.created());
+                q.setInt(param++, bound.key().x());
+                q.setInt(param++, bound.key().z());
             }
-            q.setInt(cursor == null ? 4 : 8, DELETE_PAGE);
+            q.setInt(param, DELETE_PAGE);
             try (var row = q.executeQuery()) {
                 while (row.next()) found.add(new Candidate(new Key(dimension, row.getInt(1), row.getInt(2)),
                         row.getLong(3), row.getLong(4)));

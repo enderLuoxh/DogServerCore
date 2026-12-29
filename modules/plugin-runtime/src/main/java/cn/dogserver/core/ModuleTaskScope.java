@@ -1,13 +1,19 @@
 package cn.dogserver.core;
 
+import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 public final class ModuleTaskScope implements AutoCloseable {
+   private static final AtomicLong NEXT_STANDALONE_SCOPE = new AtomicLong();
    private final DogServerCore owner;
+   private final String ownerId;
+   private final Set<CoreKernel.Cancellation> periodic = new HashSet<>();
+   private long nextPeriodic;
    private final Set<BukkitTask> tasks = ConcurrentHashMap.newKeySet();
    private boolean closed;
    private final BukkitTask cancelledTask = new BukkitTask() {
@@ -36,8 +42,13 @@ public final class ModuleTaskScope implements AutoCloseable {
       }
    };
 
-   public ModuleTaskScope(DogServerCore var1) {
-      this.owner = var1;
+   public ModuleTaskScope(DogServerCore owner) {
+      this(owner, "standalone-scope-" + NEXT_STANDALONE_SCOPE.incrementAndGet());
+   }
+
+   ModuleTaskScope(DogServerCore owner, String ownerId) {
+      this.owner = owner;
+      this.ownerId = ownerId;
    }
 
    public BukkitTask next(Runnable var1) {
@@ -97,22 +108,19 @@ public final class ModuleTaskScope implements AutoCloseable {
       return var4[0];
    }
 
-   public synchronized BukkitTask repeating(Runnable var1, long var2, long var4) {
-      if (this.closed) {
-         return this.cancelledTask;
+   public synchronized CoreKernel.Cancellation repeating(Runnable action, long delay, long period) {
+      if (this.closed) return () -> {};
+      CoreKernel.Cancellation task = this.owner.kernel().exact(
+            this.ownerId, "scope-" + ++this.nextPeriodic, Math.max(1L, delay), Math.max(1L, period), action);
+      this.periodic.add(task);
+      return task;
+   }
+
+   public synchronized void cancel(CoreKernel.Cancellation task) {
+      if (task != null) {
+         task.cancel();
+         this.periodic.remove(task);
       }
-
-      BukkitTask var6 = Bukkit.getScheduler().runTaskTimer(this.owner, () -> {
-         synchronized (this) {
-            if (this.closed) {
-               return;
-            }
-         }
-
-         var1.run();
-      }, Math.max(1L, var2), Math.max(1L, var4));
-      this.tasks.add(var6);
-      return var6;
    }
 
    public synchronized void cancel(BukkitTask var1) {
@@ -125,6 +133,8 @@ public final class ModuleTaskScope implements AutoCloseable {
    @Override
    public synchronized void close() {
       this.closed = true;
+      this.periodic.forEach(CoreKernel.Cancellation::cancel);
+      this.periodic.clear();
       this.tasks.forEach(BukkitTask::cancel);
       this.tasks.clear();
    }

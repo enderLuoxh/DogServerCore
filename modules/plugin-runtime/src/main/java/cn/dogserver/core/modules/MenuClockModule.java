@@ -2,6 +2,7 @@ package cn.dogserver.core.modules;
 
 import cn.dogserver.core.AbstractModule;
 import cn.dogserver.core.DogServerCore;
+import cn.dogserver.core.CoreKernel.Slot;
 import cn.dogserver.core.compat.MenuClockUseGuard;
 import java.util.HashMap;
 import java.util.Locale;
@@ -67,7 +68,7 @@ public final class MenuClockModule extends AbstractModule implements Listener {
       }
 
       long var3 = Math.max(40L, this.plugin.getConfig().getLong("menu-clock.audit-interval-ticks", 100L));
-      this.plugin.commonPulse().register("menu-clock:audit", var3, () -> {
+      this.plugin.kernel().onSecondGrid(this.id(), "menu-clock:audit", Slot.T5, var3, () -> {
          for (Player var2x : this.plugin.getServer().getOnlinePlayers()) {
             this.ensureClock(var2x);
          }
@@ -78,7 +79,7 @@ public final class MenuClockModule extends AbstractModule implements Listener {
    public void disable() {
       MenuClockUseGuard.stop(super.plugin);
       this.unregister(this);
-      this.plugin.commonPulse().unregister("menu-clock:audit");
+      this.plugin.kernel().cancel(this.id(), "menu-clock:audit");
 
       for (Player var2 : this.plugin.getServer().getOnlinePlayers()) {
          this.restoreHiddenClocks(var2);

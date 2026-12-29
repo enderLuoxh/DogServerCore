@@ -1,6 +1,7 @@
 package cn.dogserver.fixes;
 
 import cn.dogserver.core.DogServerCore;
+import cn.dogserver.core.ModuleRegistry;
 import cn.dogserver.core.legacy.LegacyPluginAdapter;
 import cn.dogserver.core.modules.ResidencePaidCreation;
 import cn.dogserver.core.modules.ResidenceSubzoneModule;
@@ -213,7 +214,7 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
    public void onBedrockResidenceSet(PlayerCommandPreprocessEvent var1) {
       Player var2 = var1.getPlayer();
-      if (this.bedrock(var2)) {
+      if (this.bedrock(var2) && ModuleRegistry.hasCumulus(getClass().getClassLoader())) {
          String var3 = var1.getMessage().substring(1).trim();
          if (!var3.isEmpty()) {
             String[] var4 = var3.split("\\s+");
@@ -271,27 +272,8 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
    }
 
    private void openVein(Player var1) {
-      if (this.bedrock(var1)) {
-         Builder var2 = SimpleForm.builder()
-            .title("§6§l连锁挖矿")
-            .content(
-               "§7设置：/vein\n§f价格：§e"
-                  + this.price()
-                  + " 狗头币 / 30天\n§f单次上限：§e"
-                  + this.maxBlocks()
-                  + " 个方块\n§f状态："
-                  + (this.subscribed(var1) ? (this.veinEnabled(var1) ? "§a已开启，剩余 " : "§c已关闭，剩余 ") + this.remaining(var1) : "§c未购买")
-            )
-            .button(this.subscribed(var1) ? (this.veinEnabled(var1) ? "§c关闭连锁挖矿" : "§a开启连锁挖矿") : "§e购买30天", Type.PATH, "textures/items/diamond_pickaxe")
-            .button("§7返回上一页", Type.PATH, "textures/blocks/barrier");
-         var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(this, () -> {
-            if (var2x.clickedButtonId() == 0) {
-               this.veinAction(var1);
-            } else {
-               var1.performCommand("dgeysermenu open personal_tools");
-            }
-         }));
-         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
+      if (this.bedrock(var1) && ModuleRegistry.hasCumulus(getClass().getClassLoader())) {
+         new BedrockForms(this).openVein(var1);
       } else {
          Inventory var3 = Bukkit.createInventory(new DogSurvivalFixes.MenuHolder("vein"), 27, "§6§l连锁挖矿");
          this.fill(var3);
@@ -425,20 +407,8 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
 
 
    private void openResidenceMainLegacy(Player var1) {
-      if (this.bedrock(var1)) {
-         Builder var2 = SimpleForm.builder()
-            .title("§6§l领地管理")
-            .content("§7所有新建领地自动贯穿世界高度（2D领地）。")
-            .button("§a设置 A 点", Type.PATH, "textures/items/gold_shovel")
-            .button("§b设置 B 点", Type.PATH, "textures/items/iron_shovel")
-            .button("§e创建领地", Type.PATH, "textures/items/emerald")
-            .button("§6扩建当前领地", Type.PATH, "textures/blocks/piston_side")
-            .button("§d管理我的领地", Type.PATH, "textures/items/book_normal")
-            .button("§b领地快捷传送", Type.PATH, "textures/items/ender_pearl")
-            .button("§7打开高级领地菜单", Type.PATH, "textures/items/book_enchanted")
-            .button("§7返回上一页", Type.PATH, "textures/blocks/barrier");
-         var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(this, () -> this.residenceAction(var1, var2x.clickedButtonId())));
-         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
+      if (this.bedrock(var1) && ModuleRegistry.hasCumulus(getClass().getClassLoader())) {
+         new BedrockForms(this).openResidenceMain(var1);
       } else {
          Inventory var3 = Bukkit.createInventory(new DogSurvivalFixes.MenuHolder("resmain"), 54, "§6§l领地管理");
          this.fill(var3);
@@ -503,10 +473,8 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
 
    private void askCreate(Player var1) {
       this.verticalize(var1);
-      if (this.bedrock(var1)) {
-         org.geysermc.cumulus.form.CustomForm.Builder var2 = CustomForm.builder().title("§e创建2D领地").input("领地名称", "支持中文、字母、数字、下划线", "");
-         var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(this, () -> this.createResidence(var1, var2x.asInput(0))));
-         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
+      if (this.bedrock(var1) && ModuleRegistry.hasCumulus(getClass().getClassLoader())) {
+         new BedrockForms(this).askCreate(var1);
       } else {
          var1.closeInventory();
          this.chatInput.put(var1.getUniqueId(), "create");
@@ -527,13 +495,8 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
    private void openExpand(Player var1) {
       ClaimedResidence var2 = ClaimedResidence.getByLoc(var1.getLocation());
       if (var2 != null && var2.isOwner(var1)) {
-         if (this.bedrock(var1)) {
-            org.geysermc.cumulus.form.CustomForm.Builder var3 = CustomForm.builder()
-               .title("§6扩建 " + var2.getName())
-               .dropdown("扩建方向", 0, "北", "南", "东", "西")
-               .input("扩建格数", "请输入1-256", "16");
-            var3.validResultHandler(var2x -> Bukkit.getScheduler().runTask(this, () -> this.expand(var1, var2x.asDropdown(0), var2x.asInput(1))));
-            FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var3.build());
+         if (this.bedrock(var1) && ModuleRegistry.hasCumulus(getClass().getClassLoader())) {
+            new BedrockForms(this).openExpand(var1, var2);
          } else {
             this.openJavaExpand(var1);
          }
@@ -621,41 +584,8 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
       } else {
          String var4 = var3.getName();
          this.selectedResidence.put(var1.getUniqueId(), var4);
-         if (this.bedrock(var1)) {
-            Builder var5 = SimpleForm.builder().title("§d权限管理：" + var4).content("§7点击即可切换默认权限；也可单独管理某位玩家。");
-
-            for (int var6 = 0; var6 < this.flags.length; var6++) {
-               boolean var7 = var3.getPermissions().has(this.flags[var6], false);
-               var5.button(
-                  (var7 ? "§a" : "§c") + this.flagCn[var6] + "：" + (var7 ? "开启" : "关闭"),
-                  Type.PATH,
-                  var7 ? "textures/items/emerald" : "textures/items/redstone_dust"
-               );
-            }
-
-            var5.button("§6成员权限管理", Type.PATH, "textures/items/name_tag");
-            var5.button("§b传送到领地", Type.PATH, "textures/items/ender_pearl");
-            var5.button("§c删除领地", Type.PATH, "textures/items/redstone_dust");
-            var5.button("§7返回上一页", Type.PATH, "textures/blocks/barrier");
-            var5.validResultHandler(var3x -> Bukkit.getScheduler().runTask(this, () -> {
-               ClaimedResidence var4x = Residence.getInstance().getResidenceManager().getByName(var4);
-               int var5x = var3x.clickedButtonId();
-               if (var5x >= 0 && var5x < this.flags.length) {
-                  this.toggleFlag(var1, var4, this.flags[var5x]);
-               } else if (var5x >= this.flags.length && var5x <= this.flags.length + 2 && var4x == null) {
-                  var1.sendMessage("§c该领地已经不存在，请重新选择。");
-                  this.openResidenceList(var1);
-               } else if (var5x == this.flags.length) {
-                  this.openMemberPermissions(var1, var4x);
-               } else if (var5x == this.flags.length + 1) {
-                  this.teleportResidence(var1, var4x);
-               } else if (var5x == this.flags.length + 2) {
-                  this.confirmDeleteResidence(var1, var4x);
-               } else {
-                  this.openResidenceList(var1);
-               }
-            }));
-            FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var5.build());
+         if (this.bedrock(var1) && ModuleRegistry.hasCumulus(getClass().getClassLoader())) {
+            new BedrockForms(this).openFlags(var1, var3, var4);
          } else {
             Inventory var8 = Bukkit.createInventory(new DogSurvivalFixes.MenuHolder("flags"), 54, "§d§l权限管理：" + var4);
             this.fill(var8);
@@ -694,59 +624,6 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
       }
    }
 
-   private void confirmDeleteResidence(Player var1, ClaimedResidence var2) {
-      ClaimedResidence var3 = Residence.getInstance().getResidenceManager().getByName(var2.getName());
-      if (var3 == null) {
-         var1.sendMessage("§c该领地已经不存在。");
-         this.openResidenceList(var1);
-      } else if (!var1.isOp() && !var1.hasPermission("residence.admin") && !var3.isOwner(var1)) {
-         var1.sendMessage("§c只有领地主人或服务器管理员可以删除该领地。");
-         this.openFlags(var1, var3);
-      } else {
-         org.geysermc.cumulus.form.ModalForm.Builder var4 = ModalForm.builder()
-            .title("§c§l删除领地")
-            .content("§f确定永久删除领地 §e" + var3.getName() + "§f 吗？\n§7世界：" + var3.getWorldName() + "\n§c此操作无法撤销。")
-            .button1("§c确认删除")
-            .button2("§a取消");
-         var4.validResultHandler(var3x -> Bukkit.getScheduler().runTask(this, () -> {
-            ClaimedResidence var4x = Residence.getInstance().getResidenceManager().getByName(var3.getName());
-            if (!var3x.clickedFirst()) {
-               if (var4x != null) {
-                  this.openFlags(var1, var4x);
-               } else {
-                  this.openResidenceList(var1);
-               }
-            } else if (var4x == null) {
-               var1.sendMessage("§c该领地已经不存在。");
-               this.openResidenceList(var1);
-            } else if (!var1.isOp() && !var1.hasPermission("residence.admin") && !var4x.isOwner(var1)) {
-               var1.sendMessage("§c你已不再拥有删除该领地的权限。");
-               this.openFlags(var1, var4x);
-            } else {
-               Residence.getInstance().getResidenceManager().removeResidence(var1, var4x, true);
-               if (Residence.getInstance().getResidenceManager().getByName(var4x.getName()) == null) {
-                  this.selectedResidence.remove(var1.getUniqueId());
-                  var1.sendMessage("§a已删除领地 §f" + var4x.getName() + "§a。");
-               } else {
-                  var1.sendMessage("§c领地删除失败，请查看后台提示。");
-               }
-
-               if (this.manageable(var1).isEmpty()) {
-                  this.openResidenceMain(var1);
-               } else {
-                  this.openResidenceList(var1);
-               }
-            }
-         }));
-         var4.closedResultHandler(() -> Bukkit.getScheduler().runTask(this, () -> {
-            ClaimedResidence var3x = Residence.getInstance().getResidenceManager().getByName(var3.getName());
-            if (var3x != null) {
-               this.openFlags(var1, var3x);
-            }
-         }));
-         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var4.build());
-      }
-   }
 
    private void toggleFlag(Player var1, ClaimedResidence var2, String var3) {
       this.toggleFlag(var1, var2 == null ? null : var2.getName(), var3);
@@ -773,45 +650,6 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
       }
    }
 
-   private void openMemberPermissions(Player var1, ClaimedResidence var2) {
-      if (!this.canManage(var1, var2)) {
-         var1.sendMessage("§c你没有该领地的管理权限。");
-      } else {
-         boolean var3 = var2.isOwner(var1) || var1.isOp();
-         ArrayList var4 = new ArrayList<>(List.of("授予常用权限", "撤销常用权限"));
-         if (var3) {
-            var4.add("设为领地管理员");
-            var4.add("取消领地管理员");
-         }
-
-         org.geysermc.cumulus.form.CustomForm.Builder var5 = CustomForm.builder()
-            .title("§6成员权限：" + var2.getName())
-            .label("§7请输入玩家完整游戏名。基岩版玩家名称包含前缀点时也要填写，例如 .Steve")
-            .input("玩家名", "完整游戏名")
-            .dropdown("操作", var4);
-         var5.validResultHandler(var4x -> Bukkit.getScheduler().runTask(this, () -> {
-            String var5x = var4x.asInput(1) == null ? "" : var4x.asInput(1).trim();
-            int var6 = var4x.asDropdown(2);
-            if (var5x.isBlank() || var5x.contains(" ")) {
-               var1.sendMessage("§c玩家名不能为空或包含空格。");
-               this.openMemberPermissions(var1, var2);
-            } else if (var6 >= 2 && !var3) {
-               var1.sendMessage("§c只有领地主人可以任命其他管理员。");
-            } else {
-               DogSurvivalFixes.ResolvedPlayer var7 = this.resolveResidencePlayer(var5x);
-               if (var7 == null) {
-                  var1.sendMessage("§c找不到该玩家的真实 UUID。请让玩家至少进服一次，并填写完整名称；基岩版名称通常以点开头。");
-                  this.openMemberPermissions(var1, var2);
-               } else {
-                  this.applyMemberAction(var1, var2, var7, var6);
-                  Bukkit.getScheduler().runTaskLater(this, () -> this.openFlags(var1, var2), 2L);
-               }
-            }
-         }));
-         var5.closedResultHandler(() -> Bukkit.getScheduler().runTask(this, () -> this.openFlags(var1, var2)));
-         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var5.build());
-      }
-   }
 
    private void askJavaMemberTarget(Player var1, ClaimedResidence var2) {
       if (!this.canManage(var1, var2)) {
@@ -1233,6 +1071,200 @@ public final class DogSurvivalFixes extends LegacyPluginAdapter implements Liste
       @Override
       public Inventory getInventory() {
          return null;
+      }
+   }
+
+   // Bukkit reflects this listener's declared methods even with no Bedrock provider.
+   private static final class BedrockForms {
+      private final DogSurvivalFixes owner;
+
+      private BedrockForms(DogSurvivalFixes owner) {
+         this.owner = owner;
+      }
+
+      private void openVein(Player var1) {
+         Builder var2 = SimpleForm.builder()
+            .title("§6§l连锁挖矿")
+            .content(
+               "§7设置：/vein\n§f价格：§e"
+                  + owner.price()
+                  + " 狗头币 / 30天\n§f单次上限：§e"
+                  + owner.maxBlocks()
+                  + " 个方块\n§f状态："
+                  + (owner.subscribed(var1) ? (owner.veinEnabled(var1) ? "§a已开启，剩余 " : "§c已关闭，剩余 ") + owner.remaining(var1) : "§c未购买")
+            )
+            .button(owner.subscribed(var1) ? (owner.veinEnabled(var1) ? "§c关闭连锁挖矿" : "§a开启连锁挖矿") : "§e购买30天", Type.PATH, "textures/items/diamond_pickaxe")
+            .button("§7返回上一页", Type.PATH, "textures/blocks/barrier");
+         var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(owner, () -> {
+            if (var2x.clickedButtonId() == 0) {
+               owner.veinAction(var1);
+            } else {
+               var1.performCommand("dgeysermenu open personal_tools");
+            }
+         }));
+         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
+      }
+
+      private void openResidenceMain(Player var1) {
+         Builder var2 = SimpleForm.builder()
+            .title("§6§l领地管理")
+            .content("§7所有新建领地自动贯穿世界高度（2D领地）。")
+            .button("§a设置 A 点", Type.PATH, "textures/items/gold_shovel")
+            .button("§b设置 B 点", Type.PATH, "textures/items/iron_shovel")
+            .button("§e创建领地", Type.PATH, "textures/items/emerald")
+            .button("§6扩建当前领地", Type.PATH, "textures/blocks/piston_side")
+            .button("§d管理我的领地", Type.PATH, "textures/items/book_normal")
+            .button("§b领地快捷传送", Type.PATH, "textures/items/ender_pearl")
+            .button("§7打开高级领地菜单", Type.PATH, "textures/items/book_enchanted")
+            .button("§7返回上一页", Type.PATH, "textures/blocks/barrier");
+         var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(owner, () -> owner.residenceAction(var1, var2x.clickedButtonId())));
+         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
+      }
+
+      private void askCreate(Player var1) {
+         org.geysermc.cumulus.form.CustomForm.Builder var2 = CustomForm.builder().title("§e创建2D领地").input("领地名称", "支持中文、字母、数字、下划线", "");
+         var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(owner, () -> owner.createResidence(var1, var2x.asInput(0))));
+         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
+      }
+
+      private void openExpand(Player var1, ClaimedResidence var2) {
+         org.geysermc.cumulus.form.CustomForm.Builder var3 = CustomForm.builder()
+            .title("§6扩建 " + var2.getName())
+            .dropdown("扩建方向", 0, "北", "南", "东", "西")
+            .input("扩建格数", "请输入1-256", "16");
+         var3.validResultHandler(var2x -> Bukkit.getScheduler().runTask(owner, () -> owner.expand(var1, var2x.asDropdown(0), var2x.asInput(1))));
+         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var3.build());
+      }
+
+      private void openFlags(Player var1, ClaimedResidence var3, String var4) {
+         Builder var5 = SimpleForm.builder().title("§d权限管理：" + var4).content("§7点击即可切换默认权限；也可单独管理某位玩家。");
+
+         for (int var6 = 0; var6 < owner.flags.length; var6++) {
+            boolean var7 = var3.getPermissions().has(owner.flags[var6], false);
+            var5.button(
+               (var7 ? "§a" : "§c") + owner.flagCn[var6] + "：" + (var7 ? "开启" : "关闭"),
+               Type.PATH,
+               var7 ? "textures/items/emerald" : "textures/items/redstone_dust"
+            );
+         }
+
+         var5.button("§6成员权限管理", Type.PATH, "textures/items/name_tag");
+         var5.button("§b传送到领地", Type.PATH, "textures/items/ender_pearl");
+         var5.button("§c删除领地", Type.PATH, "textures/items/redstone_dust");
+         var5.button("§7返回上一页", Type.PATH, "textures/blocks/barrier");
+         var5.validResultHandler(var3x -> Bukkit.getScheduler().runTask(owner, () -> {
+            ClaimedResidence var4x = Residence.getInstance().getResidenceManager().getByName(var4);
+            int var5x = var3x.clickedButtonId();
+            if (var5x >= 0 && var5x < owner.flags.length) {
+               owner.toggleFlag(var1, var4, owner.flags[var5x]);
+            } else if (var5x >= owner.flags.length && var5x <= owner.flags.length + 2 && var4x == null) {
+               var1.sendMessage("§c该领地已经不存在，请重新选择。");
+               owner.openResidenceList(var1);
+            } else if (var5x == owner.flags.length) {
+               this.openMemberPermissions(var1, var4x);
+            } else if (var5x == owner.flags.length + 1) {
+               owner.teleportResidence(var1, var4x);
+            } else if (var5x == owner.flags.length + 2) {
+               this.confirmDeleteResidence(var1, var4x);
+            } else {
+               owner.openResidenceList(var1);
+            }
+         }));
+         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var5.build());
+      }
+
+      private void confirmDeleteResidence(Player var1, ClaimedResidence var2) {
+         ClaimedResidence var3 = Residence.getInstance().getResidenceManager().getByName(var2.getName());
+         if (var3 == null) {
+            var1.sendMessage("§c该领地已经不存在。");
+            owner.openResidenceList(var1);
+         } else if (!var1.isOp() && !var1.hasPermission("residence.admin") && !var3.isOwner(var1)) {
+            var1.sendMessage("§c只有领地主人或服务器管理员可以删除该领地。");
+            owner.openFlags(var1, var3);
+         } else {
+            org.geysermc.cumulus.form.ModalForm.Builder var4 = ModalForm.builder()
+               .title("§c§l删除领地")
+               .content("§f确定永久删除领地 §e" + var3.getName() + "§f 吗？\n§7世界：" + var3.getWorldName() + "\n§c此操作无法撤销。")
+               .button1("§c确认删除")
+               .button2("§a取消");
+            var4.validResultHandler(var3x -> Bukkit.getScheduler().runTask(owner, () -> {
+               ClaimedResidence var4x = Residence.getInstance().getResidenceManager().getByName(var3.getName());
+               if (!var3x.clickedFirst()) {
+                  if (var4x != null) {
+                     owner.openFlags(var1, var4x);
+                  } else {
+                     owner.openResidenceList(var1);
+                  }
+               } else if (var4x == null) {
+                  var1.sendMessage("§c该领地已经不存在。");
+                  owner.openResidenceList(var1);
+               } else if (!var1.isOp() && !var1.hasPermission("residence.admin") && !var4x.isOwner(var1)) {
+                  var1.sendMessage("§c你已不再拥有删除该领地的权限。");
+                  owner.openFlags(var1, var4x);
+               } else {
+                  Residence.getInstance().getResidenceManager().removeResidence(var1, var4x, true);
+                  if (Residence.getInstance().getResidenceManager().getByName(var4x.getName()) == null) {
+                     owner.selectedResidence.remove(var1.getUniqueId());
+                     var1.sendMessage("§a已删除领地 §f" + var4x.getName() + "§a。");
+                  } else {
+                     var1.sendMessage("§c领地删除失败，请查看后台提示。");
+                  }
+
+                  if (owner.manageable(var1).isEmpty()) {
+                     owner.openResidenceMain(var1);
+                  } else {
+                     owner.openResidenceList(var1);
+                  }
+               }
+            }));
+            var4.closedResultHandler(() -> Bukkit.getScheduler().runTask(owner, () -> {
+               ClaimedResidence var3x = Residence.getInstance().getResidenceManager().getByName(var3.getName());
+               if (var3x != null) {
+                  owner.openFlags(var1, var3x);
+               }
+            }));
+            FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var4.build());
+         }
+      }
+
+      private void openMemberPermissions(Player var1, ClaimedResidence var2) {
+         if (!owner.canManage(var1, var2)) {
+            var1.sendMessage("§c你没有该领地的管理权限。");
+         } else {
+            boolean var3 = var2.isOwner(var1) || var1.isOp();
+            ArrayList var4 = new ArrayList<>(List.of("授予常用权限", "撤销常用权限"));
+            if (var3) {
+               var4.add("设为领地管理员");
+               var4.add("取消领地管理员");
+            }
+
+            org.geysermc.cumulus.form.CustomForm.Builder var5 = CustomForm.builder()
+               .title("§6成员权限：" + var2.getName())
+               .label("§7请输入玩家完整游戏名。基岩版玩家名称包含前缀点时也要填写，例如 .Steve")
+               .input("玩家名", "完整游戏名")
+               .dropdown("操作", var4);
+            var5.validResultHandler(var4x -> Bukkit.getScheduler().runTask(owner, () -> {
+               String var5x = var4x.asInput(1) == null ? "" : var4x.asInput(1).trim();
+               int var6 = var4x.asDropdown(2);
+               if (var5x.isBlank() || var5x.contains(" ")) {
+                  var1.sendMessage("§c玩家名不能为空或包含空格。");
+                  this.openMemberPermissions(var1, var2);
+               } else if (var6 >= 2 && !var3) {
+                  var1.sendMessage("§c只有领地主人可以任命其他管理员。");
+               } else {
+                  DogSurvivalFixes.ResolvedPlayer var7 = owner.resolveResidencePlayer(var5x);
+                  if (var7 == null) {
+                     var1.sendMessage("§c找不到该玩家的真实 UUID。请让玩家至少进服一次，并填写完整名称；基岩版名称通常以点开头。");
+                     this.openMemberPermissions(var1, var2);
+                  } else {
+                     owner.applyMemberAction(var1, var2, var7, var6);
+                     Bukkit.getScheduler().runTaskLater(owner, () -> owner.openFlags(var1, var2), 2L);
+                  }
+               }
+            }));
+            var5.closedResultHandler(() -> Bukkit.getScheduler().runTask(owner, () -> owner.openFlags(var1, var2)));
+            FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var5.build());
+         }
       }
    }
 

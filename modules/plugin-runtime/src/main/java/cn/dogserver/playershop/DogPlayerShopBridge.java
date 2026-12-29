@@ -1,6 +1,7 @@
 package cn.dogserver.playershop;
 
 import cn.dogserver.core.DogServerCore;
+import cn.dogserver.core.ModuleRegistry;
 import cn.dogserver.core.legacy.LegacyPluginAdapter;
 import com.bekvon.bukkit.residence.api.ResidenceApi;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
@@ -259,8 +260,8 @@ public final class DogPlayerShopBridge extends LegacyPluginAdapter implements Li
          var5.sendMessage("§a玩家箱子商店适配配置已重载。");
          return true;
       } else {
-         if (this.isBedrock(var5)) {
-            this.openBedrockMain(var5);
+         if (this.isBedrock(var5) && ModuleRegistry.hasCumulus(getClass().getClassLoader())) {
+            new BedrockForms(this).openBedrockMain(var5);
          } else {
             this.openJavaBrowser(var5, 0);
          }
@@ -426,202 +427,211 @@ public final class DogPlayerShopBridge extends LegacyPluginAdapter implements Li
       }
    }
 
-   private void openBedrockMain(Player var1) {
-      Builder var2 = SimpleForm.builder()
-         .title("§6§l玩家箱子商店")
-         .content("§7玩家可以在自己的家园领地内开店。\n§f创建费：§e20 狗头币 §8| §f交易税：§e3%\n§f普通玩家最多：§e20 个商店")
-         .button("§a浏览玩家商店\n§7查看正在营业的商品", Type.PATH, "textures/blocks/chest_front")
-         .button("§b搜索附近商品\n§7输入物品英文 ID 或名称", Type.PATH, "textures/items/compass_item")
-         .button("§e我的商店记录\n§7查看本人商店交易", Type.PATH, "textures/items/book_normal")
-         .button("§6创建商店教程\n§7出售店与收购店", Type.PATH, "textures/items/paper")
-         .button("§7返回上一页", Type.PATH, "textures/blocks/barrier");
-      var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(this, () -> {
-         switch (var2x.clickedButtonId()) {
-            case 0:
-               this.openBedrockBrowser(var1, 0, "");
-               break;
-            case 1:
-               this.openBedrockSearch(var1);
-               break;
-            case 2:
-               var1.performCommand("qs history owned");
-               break;
-            case 3:
-               this.openBedrockTutorial(var1);
-               break;
-            case 4:
-               var1.performCommand("dgeysermenu open economy");
-         }
-      }));
-      FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
-   }
+   // Keep optional Cumulus response types out of the Bukkit listener's method table.
+   private static final class BedrockForms {
+      private final DogPlayerShopBridge owner;
 
-   private void openBedrockSearch(Player var1) {
-      org.geysermc.cumulus.form.CustomForm.Builder var2 = CustomForm.builder()
-         .title("§b搜索附近商品")
-         .label("§7搜索家园服附近正在营业的箱子商店。中文无法匹配时，请输入物品英文 ID，例如 diamond、stone。")
-         .input("§f物品名称或 ID", "例如 diamond", "");
-      var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(this, () -> {
-         String var3 = var2x.asInput(1);
-         String var4 = var3 == null ? "" : var3.trim();
-         if (!var4.isEmpty() && var4.matches("[\\p{L}\\p{N}_:-]{1,64}")) {
-            this.openBedrockBrowser(var1, 0, var4);
-         } else {
-            var1.sendMessage("§6[玩家商店] §c请输入有效物品名称，不要包含空格或命令符号。");
-            this.openBedrockSearch(var1);
-         }
-      }));
-      var2.closedResultHandler(() -> Bukkit.getScheduler().runTask(this, () -> this.openBedrockMain(var1)));
-      FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
-   }
-
-   private void openBedrockBrowser(Player var1, int var2, String var3) {
-      List var4 = this.snapshotBedrockShops(var3);
-      int var5 = Math.max(1, (var4.size() + 8 - 1) / 8);
-      int var6 = Math.max(0, Math.min(var2, var5 - 1));
-      int var7 = var6 * 8;
-      int var8 = Math.min(var7 + 8, var4.size());
-      List var9 = List.copyOf(var4.subList(var7, var8));
-      String var10 = var3 == null ? "" : var3.trim();
-      String var11 = var10.isEmpty() ? "§6玩家商店" : "§6搜索：" + var10;
-      String var12 = var4.isEmpty()
-         ? "§c当前没有可用的箱子商店。请先在家园领地创建并补充库存。"
-         : "§7共 " + var4.size() + " 个营业商店，第 " + (var6 + 1) + "/" + var5 + " 页。\n§8点击商店后会传送到箱子旁，再按 QuickShop 提示购买或出售。";
-      Builder var13 = SimpleForm.builder().title(var11).content(var12);
-
-      for (Shop var15 : (java.lang.Iterable<Shop>) var9) {
-         var13.button(this.bedrockShopButton(var15), Type.PATH, "textures/blocks/chest_front");
+      private BedrockForms(DogPlayerShopBridge owner) {
+         this.owner = owner;
       }
 
-      if (var6 > 0) {
-         var13.button("§b上一页", Type.PATH, "textures/items/arrow");
-      }
-
-      if (var6 + 1 < var5) {
-         var13.button("§b下一页", Type.PATH, "textures/items/arrow");
-      }
-
-      var13.button("§e重新搜索", Type.PATH, "textures/items/compass_item");
-      var13.button("§7返回箱子商店", Type.PATH, "textures/blocks/barrier");
-      var13.validResultHandler(var6x -> Bukkit.getScheduler().runTask(this, () -> {
-         int var7x = var6x.clickedButtonId();
-         if (var7x >= 0 && var7x < var9.size()) {
-            this.teleportBedrockToShop(var1, (Shop)var9.get(var7x));
-         } else {
-            int var8x = var7x - var9.size();
-            if (var6 > 0 && var8x-- == 0) {
-               this.openBedrockBrowser(var1, var6 - 1, var10);
-            } else if (var6 + 1 < var5 && var8x-- == 0) {
-               this.openBedrockBrowser(var1, var6 + 1, var10);
-            } else {
-               if (var8x == 0) {
+      private void openBedrockMain(Player var1) {
+         Builder var2 = SimpleForm.builder()
+            .title("§6§l玩家箱子商店")
+            .content("§7玩家可以在自己的家园领地内开店。\n§f创建费：§e20 狗头币 §8| §f交易税：§e3%\n§f普通玩家最多：§e20 个商店")
+            .button("§a浏览玩家商店\n§7查看正在营业的商品", Type.PATH, "textures/blocks/chest_front")
+            .button("§b搜索附近商品\n§7输入物品英文 ID 或名称", Type.PATH, "textures/items/compass_item")
+            .button("§e我的商店记录\n§7查看本人商店交易", Type.PATH, "textures/items/book_normal")
+            .button("§6创建商店教程\n§7出售店与收购店", Type.PATH, "textures/items/paper")
+            .button("§7返回上一页", Type.PATH, "textures/blocks/barrier");
+         var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(owner, () -> {
+            switch (var2x.clickedButtonId()) {
+               case 0:
+                  this.openBedrockBrowser(var1, 0, "");
+                  break;
+               case 1:
                   this.openBedrockSearch(var1);
-               } else {
-                  this.openBedrockMain(var1);
-               }
-            }
-         }
-      }));
-      FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var13.build());
-   }
-
-   private List<Shop> snapshotBedrockShops(String var1) {
-      String var2 = var1 == null ? "" : var1.trim().toLowerCase(Locale.ROOT).replace("minecraft:", "").replace('_', ' ');
-      ArrayList<Shop> var3 = new ArrayList();
-
-      try {
-         for (Shop var5 : QuickShopAPI.getInstance().getShopManager().getAllShops()) {
-            Location var6 = (Location)var5.getLocation();
-            if (var6 != null
-               && var6.getWorld() != null
-               && this.isAllowedWorld(var6.getWorld().getName())
-               && ShopBrowseGuard.visible(var5)
-               && !var5.isFrozen()
-               && var5.getItem() != null
-               && !var5.getItem().getType().isAir()
-               && (var2.isEmpty() || this.shopMatches(var5, var2))) {
-               var3.add(var5);
-            }
-         }
-
-         var3.sort(Comparator.comparingLong(ShopMeta::getShopId));
-      } catch (Throwable var7) {
-         this.getLogger().warning("读取 QuickShop 基岩版商店列表失败：" + var7.getMessage());
-      }
-
-      return var3;
-   }
-
-   private boolean shopMatches(Shop var1, String var2) {
-      String var3 = var1.getItem().getType().name().toLowerCase(Locale.ROOT);
-      Location var4 = (Location)var1.getLocation();
-      String var5 = var4.getWorld() == null ? "" : var4.getWorld().getName().toLowerCase(Locale.ROOT);
-      String var6 = var1.getOwner() != null && var1.getOwner().getDisplay() != null ? var1.getOwner().getDisplay().toLowerCase(Locale.ROOT) : "";
-      return var3.contains(var2) || var3.replace('_', ' ').contains(var2) || var5.contains(var2) || var6.contains(var2);
-   }
-
-   private String bedrockShopButton(Shop var1) {
-      String var2 = var1.getItem().getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
-      String var3 = var1.getOwner() != null && var1.getOwner().getDisplay() != null ? var1.getOwner().getDisplay() : "未知";
-      Location var4 = (Location)var1.getLocation();
-      String var5 = var1.isBuying() ? "收购" : "出售";
-      String var6 = var1.isUnlimited() ? "无限" : ShopBrowseGuard.stockText(ShopBrowseGuard.clamp(0, ShopBrowseGuard.stock(var1)));
-      return "§f"
-         + var2
-         + " × "
-         + Math.max(1, var1.getShopStackingAmount())
-         + "\n§7店主："
-         + var3
-         + " | §e"
-         + formatPrice(var1.getPrice())
-         + " 狗头币\n§7"
-         + var5
-         + " | 库存："
-         + var6
-         + "\n§8"
-         + var4.getWorld().getName()
-         + " "
-         + var4.getBlockX()
-         + ","
-         + var4.getBlockY()
-         + ","
-         + var4.getBlockZ();
-   }
-
-   private void teleportBedrockToShop(Player var1, Shop var2) {
-      Location var3 = (Location)var2.getLocation();
-      if (var3 != null && var3.getWorld() != null && ShopBrowseGuard.visible(var2) && this.isAllowedWorld(var3.getWorld().getName())) {
-         Location var4 = var3.clone().add(0.5, 1.1, 0.5);
-         var1.sendMessage("§6[玩家商店] §7正在传送到商店……");
-         var1.teleportAsync(var4).thenAccept(var2x -> Bukkit.getScheduler().runTask(this, () -> {
-            if (var2x) {
-               var1.sendMessage("§6[玩家商店] §a已到达商店，点击箱子或商店牌即可交易。 ");
-            } else {
-               var1.sendMessage("§6[玩家商店] §c传送失败，请重新打开 /pshop。 ");
+                  break;
+               case 2:
+                  var1.performCommand("qs history owned");
+                  break;
+               case 3:
+                  this.openBedrockTutorial(var1);
+                  break;
+               case 4:
+                  var1.performCommand("dgeysermenu open economy");
             }
          }));
-      } else {
-         var1.sendMessage("§6[玩家商店] §c该商店已经失效，请返回列表刷新。 ");
-         this.openBedrockBrowser(var1, 0, "");
+         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
       }
-   }
 
-   private void openBedrockTutorial(Player var1) {
-      Builder var2 = SimpleForm.builder()
-         .title("§6§l箱子商店教程")
-         .content(
-            "§e创建出售店：\n§f1. 在自己的家园领地放箱子。\n2. 手持要卖的数量，点击箱子。\n3. 在聊天输入整批商品价格。\n4. 把库存放入箱子。\n\n§b创建收购店：\n§f先建立普通出售店，再点击商店控制面板，将类型切换为收购；箱内要预留存放空间，余额要足够。\n\n§c注意：§f一个商店只能选择出售或收购；出售前核对数量和总价。"
-         )
-         .button("§a打开商店浏览", Type.PATH, "textures/blocks/chest_front")
-         .button("§7返回", Type.PATH, "textures/blocks/barrier");
-      var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(this, () -> {
-         if (var2x.clickedButtonId() == 0) {
-            this.openBedrockBrowser(var1, 0, "");
-         } else {
-            this.openBedrockMain(var1);
+      private void openBedrockSearch(Player var1) {
+         org.geysermc.cumulus.form.CustomForm.Builder var2 = CustomForm.builder()
+            .title("§b搜索附近商品")
+            .label("§7搜索家园服附近正在营业的箱子商店。中文无法匹配时，请输入物品英文 ID，例如 diamond、stone。")
+            .input("§f物品名称或 ID", "例如 diamond", "");
+         var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(owner, () -> {
+            String var3 = var2x.asInput(1);
+            String var4 = var3 == null ? "" : var3.trim();
+            if (!var4.isEmpty() && var4.matches("[\\p{L}\\p{N}_:-]{1,64}")) {
+               this.openBedrockBrowser(var1, 0, var4);
+            } else {
+               var1.sendMessage("§6[玩家商店] §c请输入有效物品名称，不要包含空格或命令符号。");
+               this.openBedrockSearch(var1);
+            }
+         }));
+         var2.closedResultHandler(() -> Bukkit.getScheduler().runTask(owner, () -> this.openBedrockMain(var1)));
+         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
+      }
+
+      private void openBedrockBrowser(Player var1, int var2, String var3) {
+         List var4 = this.snapshotBedrockShops(var3);
+         int var5 = Math.max(1, (var4.size() + 8 - 1) / 8);
+         int var6 = Math.max(0, Math.min(var2, var5 - 1));
+         int var7 = var6 * 8;
+         int var8 = Math.min(var7 + 8, var4.size());
+         List var9 = List.copyOf(var4.subList(var7, var8));
+         String var10 = var3 == null ? "" : var3.trim();
+         String var11 = var10.isEmpty() ? "§6玩家商店" : "§6搜索：" + var10;
+         String var12 = var4.isEmpty()
+            ? "§c当前没有可用的箱子商店。请先在家园领地创建并补充库存。"
+            : "§7共 " + var4.size() + " 个营业商店，第 " + (var6 + 1) + "/" + var5 + " 页。\n§8点击商店后会传送到箱子旁，再按 QuickShop 提示购买或出售。";
+         Builder var13 = SimpleForm.builder().title(var11).content(var12);
+
+         for (Shop var15 : (java.lang.Iterable<Shop>) var9) {
+            var13.button(this.bedrockShopButton(var15), Type.PATH, "textures/blocks/chest_front");
          }
-      }));
-      FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
+
+         if (var6 > 0) {
+            var13.button("§b上一页", Type.PATH, "textures/items/arrow");
+         }
+
+         if (var6 + 1 < var5) {
+            var13.button("§b下一页", Type.PATH, "textures/items/arrow");
+         }
+
+         var13.button("§e重新搜索", Type.PATH, "textures/items/compass_item");
+         var13.button("§7返回箱子商店", Type.PATH, "textures/blocks/barrier");
+         var13.validResultHandler(var6x -> Bukkit.getScheduler().runTask(owner, () -> {
+            int var7x = var6x.clickedButtonId();
+            if (var7x >= 0 && var7x < var9.size()) {
+               this.teleportBedrockToShop(var1, (Shop)var9.get(var7x));
+            } else {
+               int var8x = var7x - var9.size();
+               if (var6 > 0 && var8x-- == 0) {
+                  this.openBedrockBrowser(var1, var6 - 1, var10);
+               } else if (var6 + 1 < var5 && var8x-- == 0) {
+                  this.openBedrockBrowser(var1, var6 + 1, var10);
+               } else {
+                  if (var8x == 0) {
+                     this.openBedrockSearch(var1);
+                  } else {
+                     this.openBedrockMain(var1);
+                  }
+               }
+            }
+         }));
+         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var13.build());
+      }
+
+      private List<Shop> snapshotBedrockShops(String var1) {
+         String var2 = var1 == null ? "" : var1.trim().toLowerCase(Locale.ROOT).replace("minecraft:", "").replace('_', ' ');
+         ArrayList<Shop> var3 = new ArrayList();
+
+         try {
+            for (Shop var5 : QuickShopAPI.getInstance().getShopManager().getAllShops()) {
+               Location var6 = (Location)var5.getLocation();
+               if (var6 != null
+                  && var6.getWorld() != null
+                  && owner.isAllowedWorld(var6.getWorld().getName())
+                  && ShopBrowseGuard.visible(var5)
+                  && !var5.isFrozen()
+                  && var5.getItem() != null
+                  && !var5.getItem().getType().isAir()
+                  && (var2.isEmpty() || this.shopMatches(var5, var2))) {
+                  var3.add(var5);
+               }
+            }
+
+            var3.sort(Comparator.comparingLong(ShopMeta::getShopId));
+         } catch (Throwable var7) {
+            owner.getLogger().warning("读取 QuickShop 基岩版商店列表失败：" + var7.getMessage());
+         }
+
+         return var3;
+      }
+
+      private boolean shopMatches(Shop var1, String var2) {
+         String var3 = var1.getItem().getType().name().toLowerCase(Locale.ROOT);
+         Location var4 = (Location)var1.getLocation();
+         String var5 = var4.getWorld() == null ? "" : var4.getWorld().getName().toLowerCase(Locale.ROOT);
+         String var6 = var1.getOwner() != null && var1.getOwner().getDisplay() != null ? var1.getOwner().getDisplay().toLowerCase(Locale.ROOT) : "";
+         return var3.contains(var2) || var3.replace('_', ' ').contains(var2) || var5.contains(var2) || var6.contains(var2);
+      }
+
+      private String bedrockShopButton(Shop var1) {
+         String var2 = var1.getItem().getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+         String var3 = var1.getOwner() != null && var1.getOwner().getDisplay() != null ? var1.getOwner().getDisplay() : "未知";
+         Location var4 = (Location)var1.getLocation();
+         String var5 = var1.isBuying() ? "收购" : "出售";
+         String var6 = var1.isUnlimited() ? "无限" : ShopBrowseGuard.stockText(ShopBrowseGuard.clamp(0, ShopBrowseGuard.stock(var1)));
+         return "§f"
+            + var2
+            + " × "
+            + Math.max(1, var1.getShopStackingAmount())
+            + "\n§7店主："
+            + var3
+            + " | §e"
+            + formatPrice(var1.getPrice())
+            + " 狗头币\n§7"
+            + var5
+            + " | 库存："
+            + var6
+            + "\n§8"
+            + var4.getWorld().getName()
+            + " "
+            + var4.getBlockX()
+            + ","
+            + var4.getBlockY()
+            + ","
+            + var4.getBlockZ();
+      }
+
+      private void teleportBedrockToShop(Player var1, Shop var2) {
+         Location var3 = (Location)var2.getLocation();
+         if (var3 != null && var3.getWorld() != null && ShopBrowseGuard.visible(var2) && owner.isAllowedWorld(var3.getWorld().getName())) {
+            Location var4 = var3.clone().add(0.5, 1.1, 0.5);
+            var1.sendMessage("§6[玩家商店] §7正在传送到商店……");
+            var1.teleportAsync(var4).thenAccept(var2x -> Bukkit.getScheduler().runTask(owner, () -> {
+               if (var2x) {
+                  var1.sendMessage("§6[玩家商店] §a已到达商店，点击箱子或商店牌即可交易。 ");
+               } else {
+                  var1.sendMessage("§6[玩家商店] §c传送失败，请重新打开 /pshop。 ");
+               }
+            }));
+         } else {
+            var1.sendMessage("§6[玩家商店] §c该商店已经失效，请返回列表刷新。 ");
+            this.openBedrockBrowser(var1, 0, "");
+         }
+      }
+
+      private void openBedrockTutorial(Player var1) {
+         Builder var2 = SimpleForm.builder()
+            .title("§6§l箱子商店教程")
+            .content(
+               "§e创建出售店：\n§f1. 在自己的家园领地放箱子。\n2. 手持要卖的数量，点击箱子。\n3. 在聊天输入整批商品价格。\n4. 把库存放入箱子。\n\n§b创建收购店：\n§f先建立普通出售店，再点击商店控制面板，将类型切换为收购；箱内要预留存放空间，余额要足够。\n\n§c注意：§f一个商店只能选择出售或收购；出售前核对数量和总价。"
+            )
+            .button("§a打开商店浏览", Type.PATH, "textures/blocks/chest_front")
+            .button("§7返回", Type.PATH, "textures/blocks/barrier");
+         var2.validResultHandler(var2x -> Bukkit.getScheduler().runTask(owner, () -> {
+            if (var2x.clickedButtonId() == 0) {
+               this.openBedrockBrowser(var1, 0, "");
+            } else {
+               this.openBedrockMain(var1);
+            }
+         }));
+         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2.build());
+      }
    }
 
    private static final class JavaShopHolder implements InventoryHolder {

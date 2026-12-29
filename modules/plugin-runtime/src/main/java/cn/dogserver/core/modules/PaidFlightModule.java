@@ -63,14 +63,14 @@ public final class PaidFlightModule extends AbstractModule implements Listener {
       this.miningKey = new NamespacedKey(this.plugin, "bedrock_air_mining");
       this.register(this);
       this.plugin
-         .commonPulse()
-         .register("paid-flight-enforcement", Math.max(20L, this.config().getLong("flight.audit-interval-ticks", 20L)), this::enforceFlights);
+         .kernel()
+         .onSecondGrid(this.id(), "paid-flight-enforcement", Math.max(20L, this.config().getLong("flight.audit-interval-ticks", 20L)), this::enforceFlights);
    }
 
    @Override
    public void disable() {
       this.unregister(this);
-      this.plugin.commonPulse().unregister("paid-flight-enforcement");
+      this.plugin.kernel().cancel(this.id(), "paid-flight-enforcement");
 
       for (Player var2 : this.plugin.getServer().getOnlinePlayers()) {
          this.removeMiningFix(var2);

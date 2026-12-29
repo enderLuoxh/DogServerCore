@@ -80,12 +80,12 @@ public final class BountyLifecycle {
          ExperienceMenus.call(module, "saveOrPause", new Class[0]);
       }
 
-      var1.commonPulse().register("bounty-expiration", 20L, BountyLifecycle::pulse);
+      var1.kernel().onSecondGrid("bounty-market", "bounty-expiration", 20L, BountyLifecycle::pulse);
    }
 
    public static void stop() {
       if (core != null) {
-         core.commonPulse().unregister("bounty-expiration");
+         core.kernel().cancel("bounty-market", "bounty-expiration");
       }
 
       queue.clear();

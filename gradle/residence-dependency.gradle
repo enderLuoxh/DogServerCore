@@ -3,7 +3,7 @@ tasks.register('prepareResidenceDependency') {
     group = 'build setup'
     description = 'Fetches the pinned Residence JAR from Zrips when missing.'
     doLast {
-        def lock = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/dependencies/runtime-dependencies.json'))
+        def lock = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/dependencies/target-runtime.json'))
         def entries = lock.findAll { name, meta -> name.startsWith('deps/plugins/') && name.endsWith(']Residence.jar') }
         if (entries.size() != 1) throw new GradleException('Expected one Residence dependency in the runtime lock')
         def entry = entries.entrySet().first()

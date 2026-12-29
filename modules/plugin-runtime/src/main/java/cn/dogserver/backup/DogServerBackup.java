@@ -30,7 +30,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.scheduler.BukkitTask;
+import cn.dogserver.core.CoreKernel;
 
 public final class DogServerBackup extends AbstractModule {
    private volatile YamlConfiguration settings;
@@ -38,7 +38,7 @@ public final class DogServerBackup extends AbstractModule {
    private ThreadPoolExecutor worker;
    private static final Pattern MANAGED_SERVER_LOG = Pattern.compile("\\d{4}-\\d{2}-\\d{2}(?:-\\d+)?\\.log(?:\\.gz)?");
    private final AtomicBoolean running = new AtomicBoolean(false);
-   private BukkitTask cleanupTask;
+   private CoreKernel.Cancellation cleanupTask;
 
    public DogServerBackup(DogServerCore var1) {
       super(var1);
@@ -111,7 +111,7 @@ public final class DogServerBackup extends AbstractModule {
    @Override
    public void disable() {
       if (this.cleanupTask != null) {
-         this.cleanupTask.cancel();
+         this.tasks().cancel(this.cleanupTask);
          this.cleanupTask = null;
       }
 
@@ -276,7 +276,7 @@ public final class DogServerBackup extends AbstractModule {
 
    private void scheduleCleanup() {
       if (this.cleanupTask != null) {
-         this.cleanupTask.cancel();
+         this.tasks().cancel(this.cleanupTask);
          this.cleanupTask = null;
       }
 

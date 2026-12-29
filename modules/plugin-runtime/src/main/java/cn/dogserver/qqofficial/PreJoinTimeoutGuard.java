@@ -1,5 +1,6 @@
 package cn.dogserver.qqofficial;
 
+import cn.dogserver.core.CoreKernel;
 import cn.dogserver.core.DogServerCore;
 import com.destroystokyo.paper.event.player.PlayerConnectionCloseEvent;
 import com.destroystokyo.paper.profile.PlayerProfile;
@@ -14,15 +15,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.scheduler.BukkitTask;
 
 public final class PreJoinTimeoutGuard implements Listener, AutoCloseable {
-   private final BukkitTask watchdog;
+   private final CoreKernel.Cancellation watchdog;
    private static final long NORMAL_MS = 60000L;
    private static final long MAX_MS = 480000L;
    private static final int MAX_CONNECTIONS = 512;
@@ -43,7 +42,7 @@ public final class PreJoinTimeoutGuard implements Listener, AutoCloseable {
 
    public PreJoinTimeoutGuard(DogServerCore var1, PasswordRecoveryService var2) {
       this.recovery = var2;
-      this.watchdog = Bukkit.getScheduler().runTaskTimer(var1, this::check, 20L, 20L);
+      this.watchdog = var1.kernel().exact("qq-bridge", "prejoin-timeout", 20, 20, this::check);
    }
 
    @EventHandler(priority = EventPriority.LOWEST)

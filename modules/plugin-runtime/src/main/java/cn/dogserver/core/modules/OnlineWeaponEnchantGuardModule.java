@@ -2,6 +2,7 @@ package cn.dogserver.core.modules;
 
 import cn.dogserver.core.AbstractModule;
 import cn.dogserver.core.DogServerCore;
+import cn.dogserver.core.CoreKernel.Slot;
 import cn.dogserver.core.performance.EnchantAuditBuffer;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -84,12 +85,12 @@ public final class OnlineWeaponEnchantGuardModule extends AbstractModule {
       );
       this.auditFile = this.plugin.getDataFolder().toPath().resolve("audit/online-weapon-enchants.jsonl");
       this.nextPlayer = 0;
-      this.plugin.commonPulse().register("online-weapon-enchant-guard:audit", 20L, this::pulse);
+      this.plugin.kernel().onSecondGrid(this.id(), "online-weapon-enchant-guard:audit", Slot.T10, 20L, this::pulse);
    }
 
    @Override
    public void disable() {
-      this.plugin.commonPulse().unregister("online-weapon-enchant-guard:audit");
+      this.plugin.kernel().cancel(this.id(), "online-weapon-enchant-guard:audit");
       this.nextPlayer = 0;
    }
 

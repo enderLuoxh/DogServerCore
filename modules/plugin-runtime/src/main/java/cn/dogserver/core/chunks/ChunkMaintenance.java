@@ -1,5 +1,6 @@
 package cn.dogserver.core.chunks;
 
+import cn.dogserver.core.CoreKernel;
 import cn.dogserver.core.DogServerCore;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -55,7 +56,7 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
     private volatile boolean collecting;
     private volatile boolean broken;
     private volatile boolean closed;
-    private BukkitTask pulse;
+    private CoreKernel.Cancellation pulse;
     private BukkitTask bootstrap;
     private ChunkIndex db; // accessed only by the worker
 
@@ -110,12 +111,24 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
         sample();
     }
 
+    boolean matchesTrackedWorld(String name, World world) {
+        return name.equals(allowedDimension(world)) && world.getUID().equals(worlds.get(name));
+    }
+
+    boolean trackingAvailable() {
+        return ready && collecting && !broken && !closed;
+    }
+
     void cleanupFailed(Throwable error) {
         fail("Cleanup/index consistency uncertain; retaining tracking gap", error);
     }
 
     void finishScan() {
         scanning.set(false);
+    }
+
+    public boolean blocksCoreReload() {
+        return scanning.get() || cleanup.sealed();
     }
 
     public void start() {
@@ -172,7 +185,7 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
             }
         });
         io.scheduleWithFixedDelay(this::flushSafely, 2, 2, TimeUnit.SECONDS);
-        pulse = plugin.getServer().getScheduler().runTaskTimer(plugin, this::sample, 20L, 20L);
+        pulse = plugin.kernel().exact("chunk-maintenance", "visits", 20, 20, this::sample);
     }
 
     private void fail(String reason, Throwable error) {
@@ -284,7 +297,10 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
     public void worldLoaded(WorldLoadEvent e) {
         // A maintenance window unloads and reloads these worlds on purpose; only unexpected reloads
         // invalidate the index.
-        if (cleanup.sealed()) return;
+        if (cleanup.sealed()) {
+            if (allowedDimension(e.getWorld()) != null) cleanup.worldLoaded();
+            return;
+        }
         if (!worlds.isEmpty() && allowedDimension(e.getWorld()) != null) fail("跟踪中的维度重新加载；需要重新核对档期", null);
     }
 
@@ -338,12 +354,16 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
             sender.sendMessage("区块维护命令只能在服务器控制台运行。");
             return true;
         }
+        if (args.length == 2 && "cancel".equalsIgnoreCase(args[1])) {
+            sender.sendMessage(cleanup.cancel() ? "已请求取消，等待安全边界并恢复世界。" : "当前没有可取消的清理。");
+            return true;
+        }
         if (args.length == 2 && "new-season".equalsIgnoreCase(args[1])) {
             sender.sendMessage("未清空索引：本版本尚不能独立验证三个维度均已换档。地图与旧索引均保持不变。");
             return true;
         }
         if (args.length != 2 || !"scan".equalsIgnoreCase(args[1])) {
-            sender.sendMessage("用法：dogcore chunks scan");
+            sender.sendMessage("用法：dogcore chunks scan | cancel");
             return true;
         }
         if (!ready || !collecting || !plugin.getConfig().getBoolean(SETTINGS + "enabled", false)) {
@@ -407,7 +427,12 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
 
     @Override public void close() {
         if (closed) return;
-        if (collecting) { edits.flush(); sample(); }
+        cleanup.requestStop();
+        try {
+            if (collecting) { edits.flush(); sample(); }
+        } catch (RuntimeException | LinkageError e) {
+            fail("Unable to settle chunk observations during disable; retaining tracking gap", e);
+        }
         closed = true;
         collecting = false;
         HandlerList.unregisterAll(this);
@@ -419,7 +444,7 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
         io.execute(() -> {
             if (db != null) {
                 try {
-                    boolean clean = serverShutdown && ready && !broken;
+                    boolean clean = serverShutdown && ready && !broken && cleanup.cleanServerStop();
                     try (var connection = db) {
                         flush();
                         connection.finish(clean);
@@ -432,9 +457,16 @@ public final class ChunkMaintenance implements Listener, AutoCloseable {
         });
         io.shutdown();
         try {
+            // This queue owns file/index work only. No worker waits on the main scheduler.
             if (!io.awaitTermination(3, TimeUnit.SECONDS)) {
                 plugin.getLogger().warning("[区块维护] 等待索引关闭超时；下次启动以数据库断档标记为准。");
             }
         } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        // During server stop loading worlds again is unsafe; Paper/Multiverse reload on startup.
+        // During a hot disable only a published worker result proves the files were relinquished.
+        if (!serverShutdown && cleanup.sealed() && !cleanup.restoreAfterHotDisable())
+            plugin.getLogger().warning("[Chunk maintenance] Plugin disabled before safe world restore. "
+                    + "Tracking gap retained; restart the server instead of force-loading these worlds.");
+        scanning.set(false);
     }
 }

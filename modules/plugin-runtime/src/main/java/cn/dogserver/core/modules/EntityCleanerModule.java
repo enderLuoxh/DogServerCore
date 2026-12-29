@@ -1,6 +1,7 @@
 package cn.dogserver.core.modules;
 
 import cn.dogserver.core.AbstractModule;
+import cn.dogserver.core.CoreKernel;
 import cn.dogserver.core.DogServerCore;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import java.nio.file.Files;
@@ -50,7 +51,7 @@ public final class EntityCleanerModule extends AbstractModule implements Listene
    private long lastPressureCleanMillis;
    private int lowTpsSamples;
    private EntityCleanerModule.Sweep sweep;
-   private BukkitTask sweepTask;
+   private CoreKernel.Cancellation sweepTask;
    private FileHandler namedEntityAuditFile;
    private Logger namedEntityAudit;
    private ThreadPoolExecutor namedEntityAuditWriter;
@@ -104,7 +105,7 @@ public final class EntityCleanerModule extends AbstractModule implements Listene
       this.unregister(this);
       this.tasks.forEach(BukkitTask::cancel);
       this.tasks.clear();
-      this.pulseJobs.forEach(this.plugin.commonPulse()::unregister);
+      this.pulseJobs.forEach(name -> this.plugin.kernel().cancel(this.id(), name));
       this.pulseJobs.clear();
       this.closeNamedEntityAudit();
    }
@@ -215,16 +216,16 @@ public final class EntityCleanerModule extends AbstractModule implements Listene
             this.tasks.add(this.plugin.getServer().getScheduler().runTaskLater(this.plugin, () -> {
                if (this.isEnabled()) {
                   this.warnPlayers(var6);
-                  this.plugin.commonPulse().register(var7, var3, () -> this.warnPlayers(var6));
+                  this.plugin.kernel().onSecondGrid(this.id(), var7, var3, () -> this.warnPlayers(var6));
                }
             }, var8));
          }
       }
 
       this.pulseJobs.add("entity-cleaner-clean");
-      this.plugin.commonPulse().register("entity-cleaner-clean", var3, this::clean);
+      this.plugin.kernel().onSecondGrid(this.id(), "entity-cleaner-clean", var3, this::clean);
       this.pulseJobs.add("entity-cleaner-pressure");
-      this.plugin.commonPulse().register("entity-cleaner-pressure", 100L, this::pressureClean);
+      this.plugin.kernel().onSecondGrid(this.id(), "entity-cleaner-pressure", 100L, this::pressureClean);
    }
 
    private void pressureClean() {
@@ -274,7 +275,7 @@ public final class EntityCleanerModule extends AbstractModule implements Listene
    private void startSweep(boolean var1) {
       if (this.sweep == null) {
          this.sweep = new EntityCleanerModule.Sweep(var1, new ArrayList<>(this.plugin.getServer().getWorlds()));
-         this.sweepTask = this.plugin.getServer().getScheduler().runTaskTimer(this.plugin, () -> {
+         this.sweepTask = this.tasks().repeating(() -> {
             try {
                this.stepSweep();
             } catch (RuntimeException var2) {
@@ -287,7 +288,7 @@ public final class EntityCleanerModule extends AbstractModule implements Listene
 
    private void stopSweep() {
       if (this.sweepTask != null) {
-         this.sweepTask.cancel();
+         this.tasks().cancel(this.sweepTask);
       }
 
       this.sweepTask = null;
@@ -300,60 +301,68 @@ public final class EntityCleanerModule extends AbstractModule implements Listene
          long var2 = System.nanoTime();
          int var4 = 0;
 
-         while (var4++ < 200 && System.nanoTime() - var2 < 1000000L) {
-            if (var1.entityIndex < var1.entities.length) {
-               Entity var5 = var1.entities[var1.entityIndex++];
-               if (var5.isValid() && !var5.isDead() && !this.plugin.warzone().isWarzoneWorld(var5.getWorld())) {
-                  EntityCleanerModule.RemovalType var6 = var1.pressure
-                     ? (this.pressureRemovable(var5) ? EntityCleanerModule.RemovalType.MONSTER : EntityCleanerModule.RemovalType.NONE)
-                     : this.removalType(var5);
-                  if (var6 != EntityCleanerModule.RemovalType.NONE) {
-                     if (var5 instanceof Item var7) {
-                        this.archive(var7);
-                     }
+         TrashRecoveryModule recovery = this.plugin.module("trash-recovery") instanceof TrashRecoveryModule module ? module : null;
+         boolean archived = false;
 
-                     var5.remove();
-                     switch (var6) {
-                        case ITEM:
-                           var1.items++;
-                           break;
-                        case EXPERIENCE:
-                           var1.experience++;
-                           break;
-                        case MONSTER:
-                           var1.monsters++;
+         try {
+            while (var4++ < 200 && System.nanoTime() - var2 < 1000000L) {
+               if (var1.entityIndex < var1.entities.length) {
+                  Entity var5 = var1.entities[var1.entityIndex++];
+                  if (var5.isValid() && !var5.isDead() && !this.plugin.warzone().isWarzoneWorld(var5.getWorld())) {
+                     EntityCleanerModule.RemovalType var6 = var1.pressure
+                        ? (this.pressureRemovable(var5) ? EntityCleanerModule.RemovalType.MONSTER : EntityCleanerModule.RemovalType.NONE)
+                        : this.removalType(var5);
+                     if (var6 != EntityCleanerModule.RemovalType.NONE) {
+                        if (var5 instanceof Item var7) {
+                           archived |= this.archive(var7, recovery);
+                        }
+
+                        var5.remove();
+                        switch (var6) {
+                           case ITEM:
+                              var1.items++;
+                              break;
+                           case EXPERIENCE:
+                              var1.experience++;
+                              break;
+                           case MONSTER:
+                              var1.monsters++;
+                        }
                      }
-                  }
-               }
-            } else {
-               var1.entities = new Entity[0];
-               var1.entityIndex = 0;
-               if (var1.chunkIndex < var1.chunks.length) {
-                  Chunk var8 = var1.chunks[var1.chunkIndex++];
-                  if (var8.isLoaded() && var8.isEntitiesLoaded() && !this.plugin.warzone().isWarzoneWorld(var8.getWorld())) {
-                     var1.entities = var8.getEntities();
                   }
                } else {
-                  var1.chunks = new Chunk[0];
-                  var1.chunkIndex = 0;
-                  if (var1.worldIndex >= var1.worlds.size()) {
-                     this.stopSweep();
-                     if (var1.pressure) {
-                        if (var1.monsters > 0) {
+                  var1.entities = new Entity[0];
+                  var1.entityIndex = 0;
+                  if (var1.chunkIndex < var1.chunks.length) {
+                     Chunk var8 = var1.chunks[var1.chunkIndex++];
+                     if (var8.isLoaded() && var8.isEntitiesLoaded() && !this.plugin.warzone().isWarzoneWorld(var8.getWorld())) {
+                        var1.entities = var8.getEntities();
+                     }
+                  } else {
+                     var1.chunks = new Chunk[0];
+                     var1.chunkIndex = 0;
+                     if (var1.worldIndex >= var1.worlds.size()) {
+                        this.stopSweep();
+                        if (var1.pressure) {
+                           if (var1.monsters > 0) {
+                           }
+                        } else {
+                           this.reportClean(var1.items, var1.experience, var1.monsters);
                         }
-                     } else {
-                        this.reportClean(var1.items, var1.experience, var1.monsters);
+
+                        return;
                      }
 
-                     return;
-                  }
-
-                  World var9 = var1.worlds.get(var1.worldIndex++);
-                  if (this.plugin.getServer().getWorld(var9.getUID()) == var9 && !this.plugin.warzone().isWarzoneWorld(var9)) {
-                     var1.chunks = var9.getLoadedChunks();
+                     World var9 = var1.worlds.get(var1.worldIndex++);
+                     if (this.plugin.getServer().getWorld(var9.getUID()) == var9 && !this.plugin.warzone().isWarzoneWorld(var9)) {
+                        var1.chunks = var9.getLoadedChunks();
+                     }
                   }
                }
             }
+         } finally {
+            // Submit one snapshot per sweep tick, including a final or interrupted batch.
+            if (archived && recovery.isEnabled()) recovery.flushRecovered();
          }
       }
    }
@@ -408,7 +417,7 @@ public final class EntityCleanerModule extends AbstractModule implements Listene
       }
    }
 
-   private void archive(Item var1) {
+   private boolean archive(Item var1, TrashRecoveryModule recovery) {
       UUID var2 = var1.getOwner() != null ? var1.getOwner() : var1.getThrower();
       if (var2 == null) {
          double var3 = 1024.0;
@@ -422,11 +431,8 @@ public final class EntityCleanerModule extends AbstractModule implements Listene
          }
       }
 
-      if (var2 != null) {
-         if (this.plugin.module("trash-recovery") instanceof TrashRecoveryModule var9 && var9.isEnabled()) {
-            var9.storeRecovered(var2, var1.getItemStack().clone());
-         }
-      }
+      return var2 != null && recovery != null && recovery.isEnabled()
+         && recovery.stageRecovered(var2, var1.getItemStack());
    }
 
    public boolean execute(CommandSender var1) {

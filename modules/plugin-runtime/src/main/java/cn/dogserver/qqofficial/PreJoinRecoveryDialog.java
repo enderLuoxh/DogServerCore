@@ -1,5 +1,6 @@
 package cn.dogserver.qqofficial;
 
+import cn.dogserver.core.CoreKernel;
 import cn.dogserver.core.DogServerCore;
 import cn.dogserver.qq.QQWhitelistBridge;
 import com.destroystokyo.paper.event.player.PlayerConnectionCloseEvent;
@@ -42,11 +43,10 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredListener;
-import org.bukkit.scheduler.BukkitTask;
 
 public final class PreJoinRecoveryDialog implements Listener, AutoCloseable {
    private volatile boolean closed;
-   private final BukkitTask watchdog;
+   private final CoreKernel.Cancellation watchdog;
    private static final Key BACK = Key.key("dogcore:password-recovery/back");
    private static final Key CHECK = Key.key("dogcore:password-recovery/check");
    private static final Key SUBMIT = Key.key("dogcore:password-recovery/submit");
@@ -132,7 +132,7 @@ public final class PreJoinRecoveryDialog implements Listener, AutoCloseable {
             this.authConfigure.callEvent(var3x);
          }
       }, var18.getPriority(), var4, var18.isIgnoringCancelled());
-      this.watchdog = Bukkit.getScheduler().runTaskTimer(var1, this::checkTimeouts, 1L, 4L);
+      this.watchdog = var1.kernel().exact("qq-bridge", "prejoin-recovery", 1, 4, this::checkTimeouts);
       var17.unregister(this.authConfigure);
       var17.register(this.filteredAuthConfigure);
    }

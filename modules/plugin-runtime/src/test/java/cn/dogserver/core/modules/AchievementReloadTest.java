@@ -308,7 +308,7 @@ public final class AchievementReloadTest {
         var meta = new PluginDescriptionFile("DogServerCore", "test", DogServerCore.class.getName());
         field(core, "description").set(core, meta);
         field(core, "pluginMeta").set(core, meta);
-        field(core, "commonPulse").set(core, create(CommonPulseScheduler.class));
+        field(core, "kernel").set(core, new cn.dogserver.core.CoreKernel(core));
         field(core, "configFiles").set(core, create(ConfigFiles.class));
         field(core, "language").set(core, create(LanguageService.class));
         field(core, "asyncTasks").set(core, new AsyncTaskPool(core, 1, 1, 16));

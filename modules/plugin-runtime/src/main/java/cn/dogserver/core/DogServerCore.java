@@ -22,7 +22,6 @@ import cn.dogserver.core.modules.ChunkHopperModule;
 import cn.dogserver.core.modules.ClockSaleGuardModule;
 import cn.dogserver.core.modules.CommandSafetyModule;
 import cn.dogserver.core.modules.CreatureTransportModule;
-import cn.dogserver.core.modules.DailyQuestsModule;
 import cn.dogserver.core.modules.DogAchievementModule;
 import cn.dogserver.core.modules.EntityCleanerModule;
 import cn.dogserver.core.modules.MatrixCompatibilityModule;
@@ -136,7 +135,7 @@ public final class DogServerCore extends JavaPlugin {
    private ConfigFiles configFiles;
    private LanguageService language;
    private AsyncTaskPool asyncTasks;
-   private CommonPulseScheduler commonPulse;
+   private CoreKernel kernel;
    private WarzoneContextBridge warzoneContext;
    private MigrationService migration;
    private ModuleRegistry modules;
@@ -230,8 +229,7 @@ public final class DogServerCore extends JavaPlugin {
       this.configFiles = new ConfigFiles(this);
       this.language = new LanguageService(this);
       this.asyncTasks = this.createAsyncPool();
-      this.commonPulse = new CommonPulseScheduler(this);
-      this.commonPulse.start();
+      this.kernel = new CoreKernel(this);
       this.warzoneContext = new WarzoneContextBridge(this);
       this.migration = new MigrationService(this);
       this.modules = new ModuleRegistry(this);
@@ -301,6 +299,7 @@ public final class DogServerCore extends JavaPlugin {
       }
 
       OptionalDependencies.watch(this, this.modules);
+      this.kernel.start();
    }
 
    private void beginBuybackPricing() {
@@ -329,9 +328,6 @@ public final class DogServerCore extends JavaPlugin {
          this.asyncTasks.close();
       }
 
-      if (this.commonPulse != null) {
-         this.commonPulse.close();
-      }
    }
 
    private void registerModules() {
@@ -384,29 +380,13 @@ public final class DogServerCore extends JavaPlugin {
          this.getLogger().warning("[依赖隔离] WorldTravelModule 已跳过此阶段：".concat(var45.toString()));
       }
 
-      try {
-         this.modules.register(new StatsModule(this));
-      } catch (RuntimeException | LinkageError var44) {
-         this.getLogger().warning("[依赖隔离] StatsModule 已跳过此阶段：".concat(var44.toString()));
-      }
+      this.modules.registerOptionalCumulus("stats", () -> new StatsModule(this));
 
-      try {
-         this.modules.register(new StockMarketModule(this));
-      } catch (RuntimeException | LinkageError var43) {
-         this.getLogger().warning("[依赖隔离] StockMarketModule 已跳过此阶段：".concat(var43.toString()));
-      }
+      this.modules.registerOptionalCumulus("stock-market", () -> new StockMarketModule(this));
 
-      try {
-         this.modules.register(new DogAchievementModule(this));
-      } catch (RuntimeException | LinkageError var42) {
-         this.getLogger().warning("[依赖隔离] DogAchievementModule 已跳过此阶段：".concat(var42.toString()));
-      }
+      this.modules.registerOptionalCumulus("dog-achievements", () -> new DogAchievementModule(this));
 
-      try {
-         this.modules.register(new BountyMarketModule(this));
-      } catch (RuntimeException | LinkageError var41) {
-         this.getLogger().warning("[依赖隔离] BountyMarketModule 已跳过此阶段：".concat(var41.toString()));
-      }
+      this.modules.registerOptionalCumulus("bounty-market", () -> new BountyMarketModule(this), "Vault");
 
       try {
          this.modules.register(new ResidencePlacementGuardModule(this));
@@ -438,11 +418,7 @@ public final class DogServerCore extends JavaPlugin {
          this.getLogger().warning("[模块初始化] 商店兼容检查失败：".concat(var36.toString()));
       }
 
-      try {
-         this.modules.register(new ShopBuybackPricingModule(this));
-      } catch (RuntimeException | LinkageError var35) {
-         this.getLogger().warning("[依赖隔离] ShopBuybackPricingModule 已跳过此阶段：".concat(var35.toString()));
-      }
+      this.modules.registerOptional("shop-buyback-pricing", () -> new ShopBuybackPricingModule(this), "EconomyShop");
 
       try {
          this.modules.register(new TntLimiterModule(this));
@@ -450,33 +426,7 @@ public final class DogServerCore extends JavaPlugin {
          this.getLogger().warning("[依赖隔离] TntLimiterModule 已跳过此阶段：".concat(var34.toString()));
       }
 
-      if (this.getServer().getPluginManager().isPluginEnabled("packetevents")) {
-         try {
-            this.modules.register(new CommandSafetyModule(this));
-         } catch (RuntimeException | LinkageError var33) {
-            this.getLogger().warning("[依赖隔离] CommandSafetyModule 已跳过此阶段：".concat(var33.toString()));
-         }
-      } else {
-         try {
-            this.modules.register(new AbstractModule(this) {
-               @Override
-               public String id() {
-                  return "command-safety";
-               }
-
-               @Override
-               public void enable() {
-                  throw new IllegalStateException("缺少 PacketEvents，指令安全模块未启用；其他模块继续运行。");
-               }
-
-               @Override
-               public void disable() {
-               }
-            });
-         } catch (RuntimeException | LinkageError var32) {
-            this.getLogger().warning("[依赖隔离] DogServerCore$1 已跳过此阶段：".concat(var32.toString()));
-         }
-      }
+      this.modules.registerOptional("command-safety", () -> new CommandSafetyModule(this), "packetevents");
 
       try {
          this.modules.register(new BedrockObservationModule(this));
@@ -622,11 +572,7 @@ public final class DogServerCore extends JavaPlugin {
          this.getLogger().warning("[依赖隔离] player-shop-bridge 已跳过此阶段：".concat(var8.toString()));
       }
 
-      try {
-         this.modules.register(new ChunkHopperModule(this));
-      } catch (RuntimeException | LinkageError var7) {
-         this.getLogger().warning("[依赖隔离] ChunkHopperModule 已跳过此阶段：".concat(var7.toString()));
-      }
+      this.modules.registerOptionalCumulus("chunk-hopper", () -> new ChunkHopperModule(this));
 
       try {
          this.modules.register(new ClockSaleGuardModule(this));
@@ -640,11 +586,7 @@ public final class DogServerCore extends JavaPlugin {
          this.getLogger().warning("[依赖隔离] ProfileLogSummaryModule 已跳过此阶段：".concat(var5.toString()));
       }
 
-      try {
-         this.modules.register(new ResidenceSubzoneModule(this));
-      } catch (RuntimeException | LinkageError var4) {
-         this.getLogger().warning("[依赖隔离] ResidenceSubzoneModule 已跳过此阶段：".concat(var4.toString()));
-      }
+      this.modules.registerOptionalCumulus("residence-subzone-ui", () -> new ResidenceSubzoneModule(this), "Residence");
 
       try {
          this.modules.register(new ResidencePricingModule(this));
@@ -681,7 +623,7 @@ public final class DogServerCore extends JavaPlugin {
 
    private boolean dispatchCommand(CommandSender var1, Command var2, String var3, String[] var4) {
       if (var2.getName().equalsIgnoreCase("daily")) {
-         return DailyQuestsModule.route(this, var1, var4);
+         return Integration.route(this, var1, var4);
       }
 
       String var5 = var2.getName().toLowerCase(Locale.ROOT);
@@ -782,7 +724,7 @@ public final class DogServerCore extends JavaPlugin {
          }
 
          if (var4.length == 2 && var4[0].equalsIgnoreCase("reload") && var1.hasPermission("dogservercore.admin")) {
-            ArrayList var11 = new ArrayList<>(this.modules.modules().keySet());
+            ArrayList var11 = new ArrayList<>(this.modules.ids());
             var11.add("all");
             return startsWith(var11, var4[1]);
          } else {
@@ -838,6 +780,10 @@ public final class DogServerCore extends JavaPlugin {
             return true;
          }
 
+         if (this.chunkMaintenance != null && this.chunkMaintenance.blocksCoreReload()) {
+            var1.sendMessage("Chunk maintenance is still active or awaiting recovery; reload not performed.");
+            return true;
+         }
          this.reloadingModules = true;
 
          try {
@@ -885,10 +831,11 @@ public final class DogServerCore extends JavaPlugin {
       } else {
          var1.sendMessage(this.language.text("status-header"));
 
-         for (Entry var4 : this.modules.modules().entrySet()) {
-            String var5 = ((AbstractModule)var4.getValue()).isEnabled() ? this.language.text("status-enabled") : this.language.text("status-disabled");
-            String var6 = this.modules.failures().get(var4.getKey());
-            var1.sendMessage(" §7- §f" + (String)var4.getKey() + ": " + var5 + (var6 == null ? "" : " §8(" + var6 + ")"));
+         for (String id : this.modules.ids()) {
+            AbstractModule module = this.modules.modules().get(id);
+            String status = this.language.text(module != null && module.isEnabled() ? "status-enabled" : "status-disabled");
+            String failure = this.modules.failures().get(id);
+            var1.sendMessage(" §7- §f" + id + ": " + status + (failure == null ? "" : " §8(" + failure + ")"));
          }
 
          var1.sendMessage(
@@ -910,14 +857,11 @@ public final class DogServerCore extends JavaPlugin {
       ArrayList var2 = new ArrayList();
       int var3 = 0;
 
-      for (Entry var5 : this.modules.modules().entrySet()) {
-         if (((AbstractModule)var5.getValue()).isEnabled()) {
-            var3++;
-         }
-
-         if (this.modules.failures().containsKey(var5.getKey())) {
-            var2.add("模块失败: " + (String)var5.getKey() + " - " + this.modules.failures().get(var5.getKey()));
-         }
+      for (String id : this.modules.ids()) {
+         AbstractModule module = this.modules.modules().get(id);
+         if (module != null && module.isEnabled()) var3++;
+         String failure = this.modules.failures().get(id);
+         if (failure != null) var2.add("模块失败: " + id + " - " + failure);
       }
 
       for (String var13 : BOUND_COMMANDS) {
@@ -971,7 +915,7 @@ public final class DogServerCore extends JavaPlugin {
             + "，模块 "
             + var3
             + "/"
-            + this.modules.modules().size()
+            + this.modules.ids().size()
             + "，异步队列 "
             + this.asyncTasks.queuedCount()
       );
@@ -1058,8 +1002,8 @@ public final class DogServerCore extends JavaPlugin {
       return this.asyncTasks;
    }
 
-   public CommonPulseScheduler commonPulse() {
-      return this.commonPulse;
+   public CoreKernel kernel() {
+      return this.kernel;
    }
 
    public MigrationService migration() {
@@ -1076,6 +1020,18 @@ public final class DogServerCore extends JavaPlugin {
 
    @Override
    public void onDisable() {
+      try {
+         this.disableCore();
+      } finally {
+         try {
+            BatchedYamlIO.close(this);
+         } finally {
+            if (this.kernel != null) this.kernel.close();
+         }
+      }
+   }
+
+   private void disableCore() {
       if (this.chunkMaintenance != null) this.chunkMaintenance.close();
       try {
          SpawnerLimiter.disable();
@@ -1101,13 +1057,6 @@ public final class DogServerCore extends JavaPlugin {
          this.getLogger().warning("[依赖隔离] PersonalHomes 已跳过此阶段：".concat(var3.toString()));
       }
 
-      try {
-         this.disableModulesBeforeYamlClose();
-      } catch (Throwable var2) {
-         BatchedYamlIO.close(this);
-         throw var2;
-      }
-
-      BatchedYamlIO.close(this);
+      this.disableModulesBeforeYamlClose();
    }
 }

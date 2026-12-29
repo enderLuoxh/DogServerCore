@@ -34,12 +34,12 @@ public final class EnchantAuditBuffer extends AbstractModule {
    public void enable() {
       current = this;
       this.closed = false;
-      this.plugin.commonPulse().register(this.id(), 20L, this::schedule);
+      this.plugin.kernel().onSecondGrid(this.id(), this.id(), 20L, this::schedule);
    }
 
    @Override
    public void disable() {
-      this.plugin.commonPulse().unregister(this.id());
+      this.plugin.kernel().cancel(this.id(), this.id());
       synchronized (this) {
          this.closed = true;
       }

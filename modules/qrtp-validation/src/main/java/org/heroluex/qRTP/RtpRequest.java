@@ -3,7 +3,6 @@ package org.heroluex.qRTP;
 import java.util.UUID;
 import org.bukkit.block.Biome;
 import org.bukkit.command.CommandSender;
-import org.bukkit.scheduler.BukkitTask;
 
 final class RtpRequest {
    final UUID playerId;
@@ -19,7 +18,7 @@ final class RtpRequest {
    boolean loadingChunks;
    int chunkLoadId;
    RtpCandidate pendingCandidate;
-   BukkitTask task;
+   Runnable task;
 
    RtpRequest(UUID var1, String var2, Biome var3, boolean var4, boolean var5, boolean var6, CommandSender var7, long var8, long var10) {
       this.playerId = var1;

@@ -1,5 +1,6 @@
 package org.heroluex.qRTP;
 
+import cn.dogserver.core.CoreKernel;
 import cn.dogserver.core.DogServerCore;
 import cn.dogserver.core.legacy.LegacyPluginAdapter;
 import java.io.File;
@@ -52,8 +53,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 
 public final class QRTP extends LegacyPluginAdapter implements Listener {
@@ -451,7 +450,7 @@ public final class QRTP extends LegacyPluginAdapter implements Listener {
    private void startCountdown(final Player var1, final World var2, final Biome var3) {
       final UUID var4 = var1.getUniqueId();
       final Location var5 = var1.getLocation().clone();
-      BukkitRunnable var6 = new BukkitRunnable() {
+      Runnable var6 = new Runnable() {
          private int seconds = QRTP.this.settings.countdownSeconds;
 
          @Override
@@ -463,8 +462,7 @@ public final class QRTP extends LegacyPluginAdapter implements Listener {
             } else if (QRTP.this.settings.countdownCancelOnMove && QRTP.this.hasMoved(var5, var1.getLocation())) {
                QRTP.this.cancelCountdown(var4, true, "countdown-cancel-message");
             } else if (this.seconds <= 0) {
-               QRTP.this.countdowns.remove(var4);
-               this.cancel();
+               QRTP.this.cancelCountdown(var4, false, null);
                QRTP.this.submitRtpRequest(var1, var2, var3, true, null);
             } else {
                QRTP.this.showTitleToPlayer(
@@ -475,8 +473,8 @@ public final class QRTP extends LegacyPluginAdapter implements Listener {
             }
          }
       };
-      BukkitTask var7 = var6.runTaskTimer(this, 0L, 20L);
-      this.countdowns.put(var4, new CountdownSession(var5, var7));
+      CoreKernel.Cancellation var7 = this.core().kernel().exact("random-teleport", "countdown:" + var4, 0, 20, var6);
+      this.countdowns.put(var4, new CountdownSession(var5, var7::cancel));
    }
 
    private void submitRtpRequest(Player var1, World var2, Biome var3, boolean var4, CommandSender var5) {
@@ -521,13 +519,7 @@ public final class QRTP extends LegacyPluginAdapter implements Listener {
    private void startSearch(final RtpRequest var1) {
       var1.running = true;
       this.runningSearches++;
-      BukkitRunnable var2 = new BukkitRunnable() {
-         @Override
-         public void run() {
-            QRTP.this.processSearchTick(var1);
-         }
-      };
-      var1.task = var2.runTaskTimer(this, 0L, 1L);
+      var1.task = this.core().kernel().exact("random-teleport", "search:" + var1.playerId, 0, 1, () -> this.processSearchTick(var1))::cancel;
    }
 
    private void processSearchTick(RtpRequest var1) {
@@ -1093,7 +1085,7 @@ public final class QRTP extends LegacyPluginAdapter implements Listener {
 
    private void finishRequestLifecycle(RtpRequest var1) {
       if (var1.task != null) {
-         var1.task.cancel();
+         var1.task.run();
          var1.task = null;
       }
 
@@ -1186,7 +1178,7 @@ public final class QRTP extends LegacyPluginAdapter implements Listener {
 
       for (RtpRequest var7 : new ArrayList<>(this.activeRequests.values())) {
          if (var7.task != null) {
-            var7.task.cancel();
+            var7.task.run();
             var7.task = null;
          }
 

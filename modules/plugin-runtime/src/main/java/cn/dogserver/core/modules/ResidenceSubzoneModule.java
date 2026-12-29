@@ -65,7 +65,7 @@ public final class ResidenceSubzoneModule extends AbstractModule implements List
          instance = this;
          this.live = true;
          this.register(this);
-         this.plugin.commonPulse().register(this.id(), 20L, () -> {
+         this.plugin.kernel().onSecondGrid(this.id(), this.id(), 20L, () -> {
             Runnable var1;
             for (int var2 = 0; var2 < 32 && (var1 = this.pending.poll()) != null; var2++) {
                try {
@@ -89,7 +89,7 @@ public final class ResidenceSubzoneModule extends AbstractModule implements List
 
       this.pending.clear();
       this.sessions.clear();
-      this.plugin.commonPulse().unregister(this.id());
+      this.plugin.kernel().cancel(this.id(), this.id());
    }
 
    private void later(Runnable var1) {

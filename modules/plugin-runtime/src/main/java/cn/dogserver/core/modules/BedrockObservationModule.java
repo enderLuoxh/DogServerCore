@@ -131,7 +131,7 @@ public final class BedrockObservationModule extends AbstractModule implements Li
             this.track(var5);
          }
 
-         this.plugin.commonPulse().register("bedrock-observation", 20L, this::sample);
+         this.plugin.kernel().onSecondGrid(this.id(), "bedrock-observation", 20L, this::sample);
       } catch (Exception var6) {
          this.disable();
          throw new IllegalStateException("无法初始化基岩观察日志", var6);
@@ -142,7 +142,7 @@ public final class BedrockObservationModule extends AbstractModule implements Li
    public void disable() {
       this.active = false;
       this.unregister(this);
-      this.plugin.commonPulse().unregister("bedrock-observation");
+      this.plugin.kernel().cancel(this.id(), "bedrock-observation");
       this.states.clear();
       this.rotation.clear();
       this.recent.clear();

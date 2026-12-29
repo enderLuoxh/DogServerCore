@@ -105,6 +105,9 @@ final class ChunkRecoveryEntryTest {
 
     private static void runEntry(Path folder, boolean expectedReady, String name) throws Exception {
         var bootstraps = new ArrayList<Runnable>();
+        var heartbeats = new ArrayList<Runnable>();
+        var visits = new java.util.concurrent.atomic.AtomicInteger();
+        var serverTick = new java.util.concurrent.atomic.AtomicInteger();
         var messages = new ArrayList<String>();
         BukkitTask task = proxy(BukkitTask.class, (p, method, args) -> {
             if (method.getName().equals("cancel")) return null;
@@ -116,13 +119,18 @@ final class ChunkRecoveryEntryTest {
         });
         BukkitScheduler scheduler = proxy(BukkitScheduler.class, (p, method, args) -> switch (method.getName()) {
             case "runTaskLater" -> { bootstraps.add((Runnable) args[1]); yield task; }
-            case "runTaskTimer" -> task;
+            case "runTaskTimer" -> {
+                check((long) args[2] == 1L && (long) args[3] == 1L, "kernel is the only Bukkit repeat");
+                heartbeats.add((Runnable) args[1]);
+                yield task;
+            }
             default -> throw new AssertionError(method.getName());
         });
         Server server = proxy(Server.class, (p, method, args) -> switch (method.getName()) {
             case "getPluginManager" -> manager;
             case "getScheduler" -> scheduler;
-            case "getOnlinePlayers" -> List.of();
+            case "getOnlinePlayers" -> { visits.incrementAndGet(); yield List.of(); }
+            case "getCurrentTick" -> serverTick.get();
             case "getWorlds" -> WORLDS;
             case "isStopping" -> true;
             default -> throw new AssertionError(method.getName());
@@ -144,17 +152,37 @@ final class ChunkRecoveryEntryTest {
         field(plugin, "server").set(plugin, server);
         field(plugin, "dataFolder").set(plugin, folder.toFile());
         field(plugin, "logger").set(plugin, logger);
+        var kernel = new cn.dogserver.core.CoreKernel(plugin);
+        field(plugin, "kernel").set(plugin, kernel);
         var tracker = new ChunkMaintenance(plugin);
         var io = (ScheduledExecutorService) field(tracker, "io").get(tracker);
         Path preview = index(folder).resolve("preview.tsv");
         Files.writeString(preview, "stale report must be invalidated\n");
         try {
+            kernel.start();
             tracker.start();
             bootstraps.forEach(Runnable::run);
             drain(io);
             check(field(tracker, "ready").getBoolean(tracker) == expectedReady, name + " readiness");
             check(field(tracker, "collecting").getBoolean(tracker) == expectedReady, name + " collection gate");
             check(!Files.exists(preview), name + " invalidates stale preview before scan");
+            check(heartbeats.size() == 1, name + " single heartbeat");
+            Runnable beat = () -> {
+                serverTick.incrementAndGet();
+                heartbeats.getFirst().run();
+            };
+            int before = visits.get();
+            for (int i = 0; i < 19; i++) beat.run();
+            check(visits.get() == before, name + " no early sample");
+            beat.run();
+            check(visits.get() == before + (expectedReady ? 1 : 0), name + " sample at tick 20 when ready");
+            if (expectedReady) {
+                var busy = (java.util.concurrent.atomic.AtomicBoolean) field(tracker, "scanning").get(tracker);
+                check(busy.compareAndSet(false, true), "reserve maintenance window");
+                tracker.command(console, new String[]{"chunks", "scan"});
+                check(busy.get() && messages.getLast().contains("已在运行"), "reject duplicate scan");
+                tracker.finishScan();
+            }
             check(tracker.command(console, new String[]{"chunks", "scan"}), name + " handles actual console scan entry");
             drain(io);
             if (expectedReady) {
@@ -163,7 +191,17 @@ final class ChunkRecoveryEntryTest {
             } else {
                 check(!Files.exists(preview) && !messages.isEmpty(), name + " refuses preview and reports status");
             }
-        } finally { tracker.close(); }
+        } finally {
+            tracker.close();
+            check(((java.util.Map<?, ?>) field(kernel, "jobs").get(kernel)).isEmpty(), name + " tracker cancels its registration");
+            int closedVisits = visits.get();
+            for (int i = 0; i < 20; i++) {
+                serverTick.incrementAndGet();
+                heartbeats.forEach(Runnable::run);
+            }
+            check(visits.get() == closedVisits, name + " no sampling after tracker close");
+            kernel.close();
+        }
         check(io.isTerminated(), name + " leaves no DB worker");
         check(Files.exists(index(folder).resolve("gap.flag")) != expectedReady, name + " external fence state after close");
         if (expectedReady) {

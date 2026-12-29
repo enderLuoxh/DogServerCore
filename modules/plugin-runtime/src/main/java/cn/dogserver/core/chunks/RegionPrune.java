@@ -41,28 +41,37 @@ final class RegionPrune {
 
     private static final class BudgetExhausted extends IOException {}
 
+    private static final class ProtectedRecord extends IOException {
+        ProtectedRecord(String message) { super(message); }
+    }
+
     record Result(int missingRegion, int alreadyEmpty, List<ChunkIndex.Key> cleared,
                   List<ChunkIndex.Key> absent, List<String> regions, List<String> failures,
-                  long beforeBytes, long afterBytes, List<ChunkIndex.Key> attempted, boolean deferred) {
+                  long beforeBytes, long afterBytes, List<ChunkIndex.Key> attempted, boolean deferred, int failed) {
         boolean clean() { return failures.isEmpty(); }
     }
 
     static Result delete(Path regionDirectory, Collection<ChunkIndex.Key> keys, Budget budget)
             throws IOException {
+        return delete(regionDirectory, keys, budget, () -> false);
+    }
+
+    static Result delete(Path regionDirectory, Collection<ChunkIndex.Key> keys, Budget budget,
+                         java.util.function.BooleanSupplier stop) throws IOException {
         Map<String, List<ChunkIndex.Key>> regions = new LinkedHashMap<>();
         for (ChunkIndex.Key key : keys) {
             regions.computeIfAbsent((key.x() >> 5) + "." + (key.z() >> 5), n -> new ArrayList<>()).add(key);
         }
-        int missing = 0, empty = 0;
+        int missing = 0, empty = 0, failed = 0;
         long before = 0, after = 0;
         List<ChunkIndex.Key> cleared = new ArrayList<>(), absent = new ArrayList<>();
         List<String> touched = new ArrayList<>(), failures = new ArrayList<>();
         List<ChunkIndex.Key> attempted = new ArrayList<>();
         boolean deferred = false;
         for (var entry : regions.entrySet()) {
-            if (!budget.nextFile()) { deferred = true; break; }
+            if (stop.getAsBoolean() || !budget.nextFile()) { deferred = true; break; }
             Path file = regionDirectory.resolve("r." + entry.getKey() + ".mca");
-            if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+            if (Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) {
                 missing += entry.getValue().size(); attempted.addAll(entry.getValue());
                 continue;
             }
@@ -71,19 +80,29 @@ final class RegionPrune {
                 byte[] original = read(file, budget);
                 boolean[] remove = new boolean[1024];
                 List<ChunkIndex.Key> now = new ArrayList<>(), vacant = new ArrayList<>();
+                // Check every shared file before staging; protect only the candidate's own slot.
+                String[] protectedSlots = relatedSlots(regionDirectory, file.getFileName(), entry.getValue(), budget);
+                ByteBuffer terrain = ByteBuffer.wrap(original);
+                String example = null;
                 for (var key : entry.getValue()) {
                     int slot = slot(key);
-                    if (ByteBuffer.wrap(original).getInt(slot * 4) == 0) vacant.add(key);
+                    int location = terrain.getInt(slot * 4);
+                    String why = protectedSlots[slot];
+                    if (location != 0 && (original[(location >>> 8) * SECTOR + 4] & 0x80) != 0)
+                        why = "external terrain record";
+                    if (why != null) {
+                        if (example == null) example = file.getFileName() + ": " + key.x() + "," + key.z() + " " + why + "; skipped";
+                        continue; // retain terrain and index entry, even if the terrain is already vacant
+                    }
+                    if (location == 0) vacant.add(key);
                     else { remove[slot] = true; now.add(key); }
                 }
-                // Related records require coordinated deletion, which this minimal terrain path
-                // does not implement. Refuse the whole terrain file instead of leaving stale data.
-                checkRelated(regionDirectory, file.getFileName(), entry.getValue(), budget);
+                if (example != null) failures.add(example);
                 if (now.isEmpty()) {
                     absent.addAll(vacant); empty += vacant.size(); attempted.addAll(entry.getValue()); continue;
                 }
                 byte[] compacted = compact(original, remove);
-                if (compacted.length >= original.length) throw new IOException("no disk space reclaimed; skipped");
+                if (compacted.length >= original.length) throw new ProtectedRecord("no disk space reclaimed; skipped");
                 budget.charge(compacted.length); // staged write; reads are charged separately
                 staged = Files.createTempFile(regionDirectory, ".dogcore-", ".tmp");
                 try (FileChannel out = FileChannel.open(staged, StandardOpenOption.WRITE)) {
@@ -92,6 +111,7 @@ final class RegionPrune {
                 if (!Arrays.equals(read(staged, budget), compacted)) throw new IOException("staged region verification failed");
                 if (!Arrays.equals(read(file, budget), original)) throw new IOException("source changed after unload");
                 // No non-atomic fallback: a failed rename leaves the original intact.
+                if (stop.getAsBoolean()) { deferred = true; break; }
                 Files.move(staged, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                 staged = null;
                 cleared.addAll(now); absent.addAll(vacant); empty += vacant.size();
@@ -102,38 +122,51 @@ final class RegionPrune {
             } catch (BudgetExhausted e) {
                 deferred = true;
                 break;
-            } catch (IOException | RuntimeException e) {
+            } catch (ProtectedRecord e) {
                 attempted.addAll(entry.getValue());
                 failures.add(file.getFileName() + ": " + e.getMessage());
+            } catch (IOException | RuntimeException e) {
+                failed = entry.getValue().size();
+                attempted.addAll(entry.getValue());
+                failures.add(file.getFileName() + ": " + e.getMessage());
+                break;
             } finally {
                 if (staged != null) {
                     try { Files.deleteIfExists(staged); }
-                    catch (IOException e) { failures.add("Staging file retained: " + staged.getFileName()); }
+                    catch (IOException e) { throw new IOException("Staging file retained: " + staged.getFileName(), e); }
                 }
             }
         }
         return new Result(missing, empty, List.copyOf(cleared), List.copyOf(absent),
-                List.copyOf(touched), List.copyOf(failures), before, after, List.copyOf(attempted), deferred);
+                List.copyOf(touched), List.copyOf(failures), before, after, List.copyOf(attempted), deferred, failed);
     }
 
     private static int slot(ChunkIndex.Key key) { return (key.x() & 31) + (key.z() & 31) * 32; }
 
-    private static void checkRelated(Path region, Path fileName, List<ChunkIndex.Key> keys, Budget budget) throws IOException {
+    private static String[] relatedSlots(Path region, Path fileName, List<ChunkIndex.Key> keys, Budget budget) throws IOException {
+        String[] reasons = new String[1024];
         Path parent = region.getParent();
         for (Path directory : List.of(region, parent.resolve("entities"), parent.resolve("poi"))) {
+            if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) continue;
+            if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(directory))
+                throw new IOException("not a private region directory: " + directory.getFileName());
             for (var key : keys) {
-                if (Files.exists(directory.resolve("c." + key.x() + "." + key.z() + ".mcc"),
-                        LinkOption.NOFOLLOW_LINKS)) throw new IOException("external chunk record; skipped");
+                Path external = directory.resolve("c." + key.x() + "." + key.z() + ".mcc");
+                if (Files.notExists(external, LinkOption.NOFOLLOW_LINKS)) continue;
+                if (!Files.isRegularFile(external, LinkOption.NOFOLLOW_LINKS) || !Files.isReadable(external))
+                    throw new IOException("unsafe external record: " + external.getFileName());
+                reasons[slot(key)] = "external chunk record";
             }
             if (directory.equals(region)) continue;
             Path related = directory.resolve(fileName);
-            if (!Files.exists(related, LinkOption.NOFOLLOW_LINKS)) continue;
-            byte[] data = read(related, budget);
+            if (Files.notExists(related, LinkOption.NOFOLLOW_LINKS)) continue;
+            ByteBuffer data = ByteBuffer.wrap(read(related, budget));
             for (var key : keys) {
-                if (ByteBuffer.wrap(data).getInt(slot(key) * 4) != 0)
-                    throw new IOException("candidate has " + directory.getFileName() + " record; skipped");
+                int slot = slot(key);
+                if (data.getInt(slot * 4) != 0) reasons[slot] = "candidate has " + directory.getFileName() + " record";
             }
         }
+        return reasons;
     }
 
     /** Validate every allocation before changing any bytes, including unrelated chunks. */
@@ -166,7 +199,9 @@ final class RegionPrune {
             if (length < 1 || (long) length + 4 > sectors * SECTOR)
                 throw new IOException("invalid record length at slot " + slot);
             int mode = bytes[start * SECTOR + 4] & 255;
-            if (mode < 1 || mode > 4) throw new IOException("external/unknown compression at slot " + slot);
+            int codec = mode & 0x7f;
+            if (codec < 1 || codec > 4 || ((mode & 0x80) != 0 && (length != 1 || sectors != 1)))
+                throw new IOException("invalid external stub/unknown compression at slot " + slot);
         }
         return bytes;
     }

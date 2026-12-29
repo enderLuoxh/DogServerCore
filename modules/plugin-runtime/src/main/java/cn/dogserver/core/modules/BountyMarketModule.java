@@ -47,6 +47,7 @@ import org.bukkit.inventory.MenuType;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.view.AnvilView;
 import org.bukkit.plugin.RegisteredServiceProvider;
+import org.bukkit.scheduler.BukkitTask;
 import org.geysermc.cumulus.form.CustomForm;
 import org.geysermc.cumulus.form.SimpleForm;
 import org.geysermc.cumulus.form.SimpleForm.Builder;
@@ -109,17 +110,27 @@ public final class BountyMarketModule extends AbstractModule implements Listener
          for (String var4 : var2.getKeys(false)) {
             if (this.poolType(var4)) {
                if (this.status(var4).equals("POOL_SETTLING")) {
-                  Bukkit.getScheduler().runTask(this.plugin, () -> this.processPoolSettlement(var4));
+                  this.queueRecovery(() -> this.processPoolSettlement(var4));
                } else if (this.status(var4).equals("OPEN") && this.data.getInt(this.root(var4) + ".submitted") >= this.data.getInt(this.root(var4) + ".amount")
                   )
                 {
-                  Bukkit.getScheduler().runTask(this.plugin, () -> this.closePool(var4));
+                  this.queueRecovery(() -> this.closePool(var4));
                }
             }
          }
       }
 
       BountyLifecycle.start(this, super.plugin);
+   }
+
+   private void queueRecovery(Runnable action) {
+      // Keep the Bukkit zero-delay startup handoff tied to this enable's scope.
+      var scope = this.tasks();
+      BukkitTask[] pending = new BukkitTask[1];
+      pending[0] = scope.track(Bukkit.getScheduler().runTask(this.plugin, () -> {
+         scope.cancel(pending[0]);
+         action.run();
+      }));
    }
 
    private void loadChineseNames() {
@@ -1412,7 +1423,7 @@ public final class BountyMarketModule extends AbstractModule implements Listener
                   }
 
                   if (++var4 >= 2) {
-                     Bukkit.getScheduler().runTaskLater(this.plugin, () -> this.processPoolSettlement(var1), 1L);
+                     this.tasks().next(() -> this.processPoolSettlement(var1));
                      return;
                   }
                }

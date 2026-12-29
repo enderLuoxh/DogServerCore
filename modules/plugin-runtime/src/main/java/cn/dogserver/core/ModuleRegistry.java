@@ -3,50 +3,128 @@ package cn.dogserver.core;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
 
 public final class ModuleRegistry {
    private final DogServerCore plugin;
+   private final Set<String> ids = new LinkedHashSet<>();
    private final Map<String, AbstractModule> modules = new LinkedHashMap<>();
+   private final Map<String, Supplier<? extends AbstractModule>> pending = new LinkedHashMap<>();
    private final Map<String, String> failures = new LinkedHashMap<>();
 
    ModuleRegistry(DogServerCore var1) {
       this.plugin = var1;
    }
 
-   public void register(AbstractModule var1) {
-      if (this.modules.putIfAbsent(var1.id(), var1) != null) {
-         throw new IllegalArgumentException("重复的模块编号: " + var1.id());
+   public void register(AbstractModule module) {
+      addId(module.id());
+      this.modules.put(module.id(), module);
+   }
+
+   public void registerOptional(String id, Supplier<? extends AbstractModule> factory, String... providers) {
+      addId(id);
+      this.pending.put(id, () -> {
+         for (String provider : providers) {
+            if (!this.plugin.getServer().getPluginManager().isPluginEnabled(provider)) {
+               throw new IllegalStateException("依赖插件未启用: " + provider);
+            }
+         }
+         return factory.get();
+      });
+   }
+
+   public void registerOptionalCumulus(String id, Supplier<? extends AbstractModule> factory, String... providers) {
+      this.registerOptional(id, () -> {
+         requireCumulus(this.plugin.getClass().getClassLoader());
+         return factory.get();
+      }, providers);
+   }
+
+   public static boolean hasCumulus(ClassLoader loader) {
+      try {
+         requireCumulus(loader);
+         return true;
+      } catch (MissingCumulus failure) {
+         return false;
+      }
+   }
+
+   private static final class MissingCumulus extends IllegalStateException {
+      MissingCumulus(String type, Throwable failure) {
+         super("Core 无法加载 Cumulus 表单 API: " + type, failure);
+      }
+   }
+
+   static void requireCumulus(ClassLoader loader) {
+      // Probe modern form classes through the Core loader, without initializing them or the module.
+      for (String type : new String[]{
+         "org.geysermc.cumulus.form.Form",
+         "org.geysermc.cumulus.form.SimpleForm", "org.geysermc.cumulus.form.SimpleForm$Builder",
+         "org.geysermc.cumulus.form.CustomForm", "org.geysermc.cumulus.form.CustomForm$Builder",
+         "org.geysermc.cumulus.response.SimpleFormResponse", "org.geysermc.cumulus.response.CustomFormResponse",
+         "org.geysermc.cumulus.form.ModalForm", "org.geysermc.cumulus.form.ModalForm$Builder",
+         "org.geysermc.cumulus.response.ModalFormResponse", "org.geysermc.cumulus.util.FormImage$Type"
+      }) {
+         try {
+            Class.forName(type, false, loader);
+         } catch (ClassNotFoundException | LinkageError failure) {
+            throw new MissingCumulus(type, failure);
+         }
+      }
+   }
+
+   private void addId(String id) {
+      if (!this.ids.add(id)) throw new IllegalArgumentException("重复的模块编号: " + id);
+   }
+
+   private AbstractModule resolve(String id) {
+      AbstractModule module = this.modules.get(id);
+      if (module != null) return module;
+
+      try {
+         // 先检查依赖再解析模块类，以免 JVM 记住缺类的链接失败。
+         OptionalDependencies.check(id);
+         module = this.pending.get(id).get();
+         if (!id.equals(module.id())) throw new IllegalArgumentException("模块编号不一致: " + id);
+         this.modules.put(id, module);
+         this.pending.remove(id);
+         return module;
+      } catch (RuntimeException | LinkageError failure) {
+         this.failures.put(id, failure.getClass().getSimpleName() + ": " + failure.getMessage());
+         this.plugin.getLogger().warning("[依赖隔离] " + id + " 未初始化，可在恢复依赖后重载: " + failure);
+         return null;
       }
    }
 
    public void enableConfigured() {
       this.failures.clear();
 
-      for (AbstractModule var2 : this.modules.values()) {
-         if (!this.plugin.getConfig().getBoolean("modules." + var2.id(), true)) {
-            this.plugin.getLogger().info("模块已关闭: " + var2.id());
+      for (String id : this.ids) {
+         if (!this.plugin.getConfig().getBoolean("modules." + id, true)) {
+            this.plugin.getLogger().info("模块已关闭: " + id);
          } else {
-            this.enable(var2);
+            AbstractModule module = this.resolve(id);
+            if (module != null) this.enable(module);
          }
       }
    }
 
-   public boolean reload(String var1) {
-      AbstractModule var2 = this.modules.get(var1);
-      if (var2 == null) {
-         return false;
+   public boolean reload(String id) {
+      if (!this.ids.contains(id)) return false;
+
+      AbstractModule current = this.modules.get(id);
+      if (current != null) this.disable(current);
+      this.failures.remove(id);
+      if (!this.plugin.getConfig().getBoolean("modules." + id, true)) {
+         this.plugin.getLogger().info("模块保持关闭: " + id);
       } else {
-         this.disable(var2);
-         this.failures.remove(var1);
-         if (!this.plugin.getConfig().getBoolean("modules." + var1, true)) {
-            this.plugin.getLogger().info("模块保持关闭: " + var1);
-            return true;
-         } else {
-            this.enable(var2);
-            return true;
-         }
+         AbstractModule module = this.resolve(id);
+         if (module != null) this.enable(module);
       }
+      return true;
    }
 
    private void enable(AbstractModule var1) {
@@ -81,11 +159,11 @@ public final class ModuleRegistry {
    }
 
    public void disableAll() {
-      ArrayList var1 = new ArrayList<>(this.modules.values());
-      Collections.reverse(var1);
-
-      for (AbstractModule var3 : (java.lang.Iterable<AbstractModule>) var1) {
-         this.disable(var3);
+      ArrayList<String> ordered = new ArrayList<>(this.ids);
+      Collections.reverse(ordered);
+      for (String id : ordered) {
+         AbstractModule module = this.modules.get(id);
+         if (module != null) this.disable(module);
       }
    }
 
@@ -100,6 +178,10 @@ public final class ModuleRegistry {
             var1.cleanupListeners();
          }
       }
+   }
+
+   public Set<String> ids() {
+      return Collections.unmodifiableSet(this.ids);
    }
 
    public Map<String, AbstractModule> modules() {

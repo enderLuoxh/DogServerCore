@@ -17,6 +17,7 @@ import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.IllegalPluginAccessException;
 
 /**
  * One guarded maintenance window for the three world-server dimensions.
@@ -30,13 +31,77 @@ import org.bukkit.entity.Player;
 final class ChunkCleanup {
     private final ChunkMaintenance host;
     private final DogServerCore plugin;
-    private static final int FILES_PER_DIMENSION = 8;
-    // One maximal file can use four terrain passes plus two associated-file reads.
-    private static final long IO_BYTES_PER_DIMENSION = 6 * RegionPrune.MAX_REGION_BYTES + 8;
+    private static final long WINDOW_NS = java.time.Duration.ofSeconds(300).toNanos();
+    private long started;
+    private boolean active, diskPhase;
+    private volatile boolean cancelled, unexpectedLoad;
+
+    boolean cancel() {
+        if (!active) return false;
+        cancelled = true;
+        return true;
+    }
+
+    void worldLoaded() {
+        if (diskPhase) unexpectedLoad = true;
+    }
+
+    private boolean interrupted() {
+        if (unexpectedLoad) throw new IllegalStateException("Dimension unexpectedly reloaded");
+        if (handoff.stopping()) return true;
+        if (!host.trackingAvailable()) throw new IllegalStateException("Chunk tracking interrupted");
+        return cancelled;
+    }
+
     private volatile boolean sealed;
     private final Set<UUID> notifiedPlayers = new LinkedHashSet<>();
 
     private record Snapshot(UUID uid, WorldCreator creator, Path folder) {}
+    private record Completion(CommandSender sender, Map<String, Snapshot> snapshots, String summary) {}
+    private final CompletionHandoff<Completion> handoff = new CompletionHandoff<>();
+
+    /** Worker never waits for the main-thread callback, including at plugin disable. */
+    static final class CompletionHandoff<T> {
+        private final java.util.concurrent.atomic.AtomicReference<T> result = new java.util.concurrent.atomic.AtomicReference<>();
+        private volatile boolean stopping;
+
+        void stop() { stopping = true; }
+        boolean stopping() { return stopping; }
+        void publish(T completion) { result.set(completion); }
+        T take() { return result.getAndSet(null); }
+        boolean cleanServerStop(boolean sealed, boolean unexpectedLoad) {
+            return !unexpectedLoad && (!sealed || result.get() != null);
+        }
+    }
+
+    void requestStop() {
+        handoff.stop();
+        cancelled = true;
+    }
+
+    /** Main thread after the I/O task has published its result; never waits for a scheduler callback. */
+    boolean restoreAfterHotDisable() {
+        finishPublished();
+        return !sealed;
+    }
+
+    boolean cleanServerStop() { return handoff.cleanServerStop(sealed, unexpectedLoad); }
+
+    private void postMain(Runnable action) {
+        if (handoff.stopping() || !plugin.isEnabled()) return;
+        try {
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                if (!handoff.stopping()) action.run();
+            });
+        } catch (IllegalPluginAccessException e) {
+            if (!handoff.stopping() && plugin.isEnabled()) throw e;
+        }
+    }
+
+    private void finishPublished() {
+        var done = handoff.take();
+        if (done != null) finish(done.sender(), done.snapshots(), done.summary());
+    }
 
     ChunkCleanup(ChunkMaintenance host) {
         this.host = host;
@@ -58,6 +123,11 @@ final class ChunkCleanup {
                 abort(sender, "维度 " + name + " 未加载；本轮不进入维护窗口。");
                 return;
             }
+            if (!host.matchesTrackedWorld(name, world)) {
+                host.cleanupFailed(new IllegalStateException("Unexpected dimension identity: " + name));
+                abort(sender, "维度身份与索引不符，未进入维护窗口。");
+                return;
+            }
             loaded.put(name, world);
         }
         World home = home(loaded);
@@ -73,9 +143,12 @@ final class ChunkCleanup {
         }
 
         host.settleObservations();
+        cancelled = unexpectedLoad = false;
+        active = true;
         // Eligibility is re-checked before the unload so a window with nothing to delete costs no
         // downtime; the authoritative check still runs again after the unload.
         host.io(() -> {
+            if (handoff.stopping()) return;
             int count;
             try {
                 host.flushNow();
@@ -83,17 +156,21 @@ final class ChunkCleanup {
                 long now = System.currentTimeMillis();
                 for (String name : names) count += host.index().candidates(now, name).size();
             } catch (Exception | LinkageError e) {
-                plugin.getServer().getScheduler().runTask(plugin,
-                        () -> abort(sender, "候选复查失败：" + e.getMessage()));
+                host.cleanupFailed(e);
+                postMain(() -> abort(sender, "候选复查失败：" + e.getMessage()));
                 return;
             }
             int preflightCount = count;
-            plugin.getServer().getScheduler().runTask(plugin, () -> {
+            postMain(() -> {
+                if (cancelled || !host.trackingAvailable()) {
+                    abort(sender, "已取消或跟踪中断，未进入维护窗口。");
+                    return;
+                }
                 if (preflightCount == 0) {
                     abort(sender, "没有合格区块，未进入维护窗口。");
                     return;
                 }
-                sender.sendMessage("[区块维护] 合格候选 " + preflightCount + " 个，开始维护窗口。");
+                sender.sendMessage("[区块维护] 首批合格候选 " + preflightCount + " 个，开始维护窗口。");
                 window(sender, loaded, home, snapshots);
             });
         });
@@ -103,13 +180,15 @@ final class ChunkCleanup {
     private void window(CommandSender sender, Map<String, World> loaded, World home,
                         Map<String, Snapshot> snapshots) {
         notifiedPlayers.clear();
+        started = System.nanoTime();
         sealed = true;
         sender.sendMessage("[区块维护] 已封闭世界服入口，先把世界服玩家送回 " + home.getName() + "。");
         try {
             movePlayersHome(loaded, home);
+            if (handoff.stopping()) return;
             host.settleObservations();
-        } catch (RuntimeException e) {
-            finish(sender, Map.of(), "Evacuation/observation failed; nothing deleted: " + e.getMessage());
+        } catch (RuntimeException | LinkageError e) {
+            finish(sender, snapshots, "Evacuation/observation failed; nothing deleted: " + e.getMessage());
             return;
         }
         List<String> busy = new ArrayList<>();
@@ -117,32 +196,38 @@ final class ChunkCleanup {
             if (!world.getPlayers().isEmpty()) busy.add(world.getName());
         }
         if (!busy.isEmpty()) {
-            finish(sender, Map.of(), "维度仍有玩家，本轮未删除：" + String.join("，", busy));
+            finish(sender, snapshots, "维度仍有玩家，本轮未删除：" + String.join("，", busy));
             return;
         }
 
-        Map<String, Snapshot> unloaded = new LinkedHashMap<>();
+        diskPhase = true;
         for (Map.Entry<String, World> entry : loaded.entrySet()) {
             World world = entry.getValue();
             boolean gone;
+            if (handoff.stopping()) return;
             try {
                 world.save();
+                if (handoff.stopping()) return;
                 gone = Bukkit.unloadWorld(world, true) && Bukkit.getWorld(entry.getKey()) == null;
-            } catch (RuntimeException e) {
+                if (handoff.stopping()) return;
+            } catch (RuntimeException | LinkageError e) {
                 plugin.getLogger().log(Level.WARNING, "[区块维护] 卸载 " + entry.getKey() + " 抛出异常", e);
                 gone = false;
             }
             if (!gone) {
-                // A loader can throw after removing the world: include it in recovery as well.
-                if (Bukkit.getWorld(entry.getKey()) == null)
-                    unloaded.put(entry.getKey(), snapshots.get(entry.getKey()));
                 // Stop here: every dimension must be unloaded before any region file is read.
-                finish(sender, unloaded, "维度 " + entry.getKey() + " 无法卸载；本轮未删除任何区块。");
+                finish(sender, snapshots, "维度 " + entry.getKey() + " 无法卸载；本轮未删除任何区块。");
                 return;
             }
-            unloaded.put(entry.getKey(), snapshots.get(entry.getKey()));
         }
-        prune(sender, unloaded);
+        try {
+            for (String name : snapshots.keySet())
+                if (Bukkit.getWorld(name) != null) throw new IllegalStateException("Still loaded: " + name);
+            prune(sender, snapshots);
+        } catch (RuntimeException | LinkageError e) {
+            host.cleanupFailed(e);
+            finish(sender, snapshots, "无法开始清理：" + e.getMessage());
+        }
     }
 
     private void movePlayersHome(Map<String, World> loaded, World home) {
@@ -154,66 +239,35 @@ final class ChunkCleanup {
         }
     }
 
+    static boolean deadlineReached(long startedNanos, long nowNanos) {
+        return nowNanos - startedNanos >= WINDOW_NS;
+    }
+
     /** Disk phase: re-confirm candidates now that the worlds are unloaded, then prune the regions. */
     private void prune(CommandSender sender, Map<String, Snapshot> unloaded) {
         host.io(() -> {
-            Outcome outcome;
-            List<ChunkIndex.Key> cleared = new ArrayList<>(), absent = new ArrayList<>();
-            List<String> regions = new ArrayList<>(), failures = new ArrayList<>();
-            int missing = 0, empty = 0, considered = 0;
-            long beforeBytes = 0, afterBytes = 0;
+            var cycle = new ChunkCycle(this::interrupted, () -> deadlineReached(started, System.nanoTime()),
+                    ChunkCycle.IO_BYTES_PER_DIMENSION);
             try {
-                host.flushNow();
-                long now = System.currentTimeMillis();
-                for (Map.Entry<String, Snapshot> entry : unloaded.entrySet()) {
-                    String dimension = entry.getKey();
+                if (unexpectedLoad) throw new IllegalStateException("Dimension unexpectedly reloaded");
+                if (handoff.stopping()) {
+                    cycle.reason = "用户取消";
+                } else {
                     host.flushNow();
-                    var page = host.index().candidates(now, dimension);
-                    considered += page.size();
-                    if (page.isEmpty()) continue;
-                    var result = RegionPrune.delete(regionDirectory(entry.getValue().folder(), dimension),
-                            page.stream().map(ChunkIndex.Candidate::key).toList(),
-                            new RegionPrune.Budget(FILES_PER_DIMENSION, IO_BYTES_PER_DIMENSION));
-                    // Do not advance past any entry that did not get a fair attempt.
-                    var attempted = Set.copyOf(result.attempted());
-                    ChunkIndex.Candidate progress = null;
-                    for (var candidate : page) {
-                        if (!attempted.contains(candidate.key())) break;
-                        progress = candidate;
-                    }
-                    if (result.deferred()) regions.add(dimension + ": remaining files deferred to the next run");
-                    cleared.addAll(result.cleared());
-                    absent.addAll(result.absent());
-                    regions.addAll(result.regions());
-                    failures.addAll(result.failures());
-                    missing += result.missingRegion();
-                    empty += result.alreadyEmpty();
-                    beforeBytes += result.beforeBytes(); afterBytes += result.afterBytes();
-                    if (progress != null) host.index().advanceCleanupCursor(progress);
+                    Map<String, Path> paths = new LinkedHashMap<>();
+                    for (var entry : unloaded.entrySet())
+                        paths.put(entry.getKey(), regionDirectory(entry.getValue().folder(), entry.getKey()));
+                    cycle.run(host.index(), System.currentTimeMillis(), paths);
                 }
-                // Rows whose chunk slot was already empty need no further attempt either.
-                int forgotten;
-                try {
-                    forgotten = host.index().forget(cleared) + host.index().forget(absent);
-                } catch (Exception e) {
-                    host.cleanupFailed(e);
-                    failures.add("Index update failed after " + cleared.size() + " removals; tracking stopped");
-                    forgotten = 0;
-                }
-                outcome = new Outcome(cleared.size(), forgotten, missing, empty, List.copyOf(regions),
-                        List.copyOf(failures), null, beforeBytes, afterBytes, considered);
             } catch (Exception | LinkageError e) {
-                outcome = new Outcome(cleared.size(), 0, missing, empty, List.copyOf(regions),
-                        List.copyOf(failures), e, beforeBytes, afterBytes, considered);
+                cycle.reason = "清理失败：" + e.getMessage();
                 host.cleanupFailed(e);
             }
-            Outcome finalOutcome = outcome;
-            plugin.getServer().getScheduler().runTask(plugin, () -> finish(sender, unloaded, finalOutcome));
+            // Publication is after the last write, even when Bukkit already refuses plugin tasks.
+            handoff.publish(new Completion(sender, unloaded, cycle.summary()));
+            postMain(this::finishPublished);
         });
     }
-
-    private record Outcome(int cleared, int forgotten, int missingRegion, int alreadyEmpty,
-                           List<String> regions, List<String> failures, Throwable error, long beforeBytes, long afterBytes, int considered) {}
 
     /**
      * Region folder of a dimension. Paper 26.x stores dimensions under
@@ -228,48 +282,43 @@ final class ChunkCleanup {
         return direct;
     }
 
-    /** Server thread: reload the dimensions, reopen entry, and report. */
-    private void finish(CommandSender sender, Map<String, Snapshot> unloaded, Outcome outcome) {
-        String blocker = outcome.error() == null ? null : "删除阶段失败：" + outcome.error().getMessage();
-        String summary;
-        if (blocker != null) {
-            summary = blocker + "；已删除 " + outcome.cleared() + " 个区块记录，其余保留。";
-        } else {
-            summary = "卸载后复检候选 " + outcome.considered()
-                    + " 个，删除 " + outcome.cleared() + " 个，索引清除 " + outcome.forgotten()
-                    + " 行；区域文件 " + (outcome.regions().isEmpty() ? "无改动"
-                    : String.join("，", outcome.regions()))
-                    + (outcome.missingRegion() > 0 ? "；" + outcome.missingRegion() + " 个候选在存档中没有区域文件" : "")
-                    + (outcome.alreadyEmpty() > 0 ? "；" + outcome.alreadyEmpty() + " 个早已为空" : "")
-                    + (outcome.failures().isEmpty() ? "" : "；失败 " + String.join("，", outcome.failures()));
-        }
-        summary += " [region bytes " + outcome.beforeBytes() + " -> " + outcome.afterBytes()
-                + ", reclaimed " + (outcome.beforeBytes() - outcome.afterBytes()) + "]";
-        finish(sender, unloaded, summary);
-    }
-
-    private void finish(CommandSender sender, Map<String, Snapshot> unloaded, String summary) {
+    static <T> List<String> restore(Map<String, T> expected, java.util.function.BiPredicate<String, T> reload) {
         List<String> problems = new ArrayList<>();
-        for (Map.Entry<String, Snapshot> entry : unloaded.entrySet()) {
+        for (var entry : expected.entrySet()) {
             try {
-                World world = Bukkit.getWorld(entry.getKey());
-                if (world == null) world = load(entry.getKey(), entry.getValue());
-                if (world == null || !world.getUID().equals(entry.getValue().uid())
-                        || !world.getWorldFolder().toPath().equals(entry.getValue().folder())) {
+                if (!reload.test(entry.getKey(), entry.getValue()))
                     problems.add("Reload identity/folder failed: " + entry.getKey());
-                } else if (Bukkit.getPluginManager().isPluginEnabled("Residence")) {
-                    try {
-                        ResidenceWorldReferences.refresh(world, plugin.getLogger());
-                    } catch (RuntimeException | LinkageError e) {
-                        // Residence is optional. Keep the existing world reload/entry policy.
-                        plugin.getLogger().log(Level.WARNING, "[区块维护] Residence world refresh failed: " + entry.getKey(), e);
-                    }
-                }
-            } catch (RuntimeException e) {
-                problems.add("Reload failed: " + entry.getKey() + ": " + e.getMessage());
-                plugin.getLogger().log(Level.WARNING, "World reload failed", e);
+            } catch (RuntimeException | LinkageError e) {
+                problems.add("Reload failed: " + entry.getKey() + ": " + e);
             }
         }
+        return problems;
+    }
+
+    private void finish(CommandSender sender, Map<String, Snapshot> expected, String summary) {
+        diskPhase = active = false;
+        if (unexpectedLoad) host.cleanupFailed(new IllegalStateException("Unexpected dimension load"));
+        var problems = restore(expected, (name, snapshot) -> {
+            World world = Bukkit.getWorld(name);
+            if (world == null) world = load(name, snapshot);
+            if (world == null || !world.getUID().equals(snapshot.uid())
+                    || !world.getWorldFolder().toPath().equals(snapshot.folder())) return false;
+            if (Bukkit.getPluginManager().isPluginEnabled("Residence")) {
+                try {
+                    ResidenceWorldReferences.refresh(world, plugin.getLogger());
+                } catch (RuntimeException | LinkageError e) {
+                    plugin.getLogger().log(Level.WARNING, "[区块维护] Residence world refresh failed: " + name, e);
+                }
+            }
+            return true;
+        });
+        // A later loader may have removed an earlier dimension during its own enable hooks.
+        if (problems.isEmpty()) problems.addAll(restore(expected, (name, snapshot) -> {
+            World world = Bukkit.getWorld(name);
+            return host.matchesTrackedWorld(name, world) && snapshot.uid().equals(world.getUID())
+                    && snapshot.folder().equals(world.getWorldFolder().toPath());
+        }));
+        if (unexpectedLoad) problems.add("Unexpected dimension load during maintenance");
         // A failed reload must not expose a partially restored destination to players.
         sealed = !problems.isEmpty();
         if (sealed) host.cleanupFailed(new IllegalStateException(String.join("; ", problems)));
@@ -286,12 +335,15 @@ final class ChunkCleanup {
         notifiedPlayers.clear();
         String message = line.toString();
         sender.sendMessage(message);
-        writeLog(message);
-        host.finishScan();
+        try {
+            if (!handoff.stopping()) writeLog(message);
+        } finally {
+            host.finishScan();
+        }
     }
 
     private void abort(CommandSender sender, String reason) {
-        sealed = false;
+        active = false;
         sender.sendMessage("[区块维护] " + reason);
         host.finishScan();
     }
@@ -325,13 +377,14 @@ final class ChunkCleanup {
      * world creation settings is the fallback when Multiverse is absent.
      */
     private World load(String name, Snapshot snapshot) {
+        if (plugin.getServer().isStopping()) return null;
         World viaMultiverse = multiverseLoad(name);
         if (viaMultiverse != null) return viaMultiverse;
         World existing = Bukkit.getWorld(name);
         if (existing != null) return existing;
         try {
             return snapshot.creator().createWorld();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             plugin.getLogger().log(Level.WARNING, "[区块维护] 重载 " + name + " 失败", e);
             return null;
         }

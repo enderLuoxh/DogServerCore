@@ -54,13 +54,13 @@ public final class TrashRecoveryModule extends AbstractModule implements Listene
       this.load();
       this.register(this);
       long var1 = Math.max(5L, this.config().getLong("trash-recovery.purge-interval-minutes", 10L));
-      this.plugin.commonPulse().register("trash-recovery-purge", var1 * 1200L, this::purgeAndSave);
+      this.plugin.kernel().onSecondGrid(this.id(), "trash-recovery-purge", var1 * 1200L, this::purgeAndSave);
    }
 
    @Override
    public void disable() {
       this.unregister(this);
-      this.plugin.commonPulse().unregister("trash-recovery-purge");
+      this.plugin.kernel().cancel(this.id(), "trash-recovery-purge");
       this.saveSynchronously();
       this.entries.clear();
    }
@@ -69,7 +69,11 @@ public final class TrashRecoveryModule extends AbstractModule implements Listene
       return this.plugin.configFiles().module("maintenance");
    }
 
-   public void storeRecovered(UUID var1, ItemStack var2) {
+   public void storeRecovered(UUID owner, ItemStack item) {
+      if (this.stageRecovered(owner, item)) this.queueSave();
+   }
+
+   boolean stageRecovered(UUID var1, ItemStack var2) {
       if (var1 != null && var2 != null && !var2.getType().isAir() && var2.getAmount() >= 1) {
          this.purgeOwner(var1);
          List var3 = this.entries.computeIfAbsent(var1, var0 -> new ArrayList<>());
@@ -80,8 +84,13 @@ public final class TrashRecoveryModule extends AbstractModule implements Listene
             var3.remove(0);
          }
 
-         this.queueSave();
+         return true;
       }
+      return false;
+   }
+
+   void flushRecovered() {
+      this.queueSave();
    }
 
    public boolean execute(CommandSender var1, String[] var2) {

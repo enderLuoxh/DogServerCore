@@ -1,18 +1,17 @@
 package org.heroluex.qRTP;
 
 import org.bukkit.Location;
-import org.bukkit.scheduler.BukkitTask;
 
 final class CountdownSession {
    final Location startLocation;
-   private final BukkitTask task;
+   private final Runnable task;
 
-   CountdownSession(Location var1, BukkitTask var2) {
+   CountdownSession(Location var1, Runnable var2) {
       this.startLocation = var1;
       this.task = var2;
    }
 
    void cancel() {
-      this.task.cancel();
+      this.task.run();
    }
 }

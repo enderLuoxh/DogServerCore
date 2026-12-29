@@ -2,6 +2,7 @@ package cn.dogserver.core.modules;
 
 import cn.dogserver.core.AbstractModule;
 import cn.dogserver.core.DogServerCore;
+import cn.dogserver.core.CoreKernel.Slot;
 import java.io.File;
 import java.util.Locale;
 import java.util.Map;
@@ -69,7 +70,7 @@ public final class RedstoneGuardModule extends AbstractModule implements Listene
    @Override
    public void disable() {
       this.unregister(this);
-      this.plugin.commonPulse().unregister("redstone-guard-monitor");
+      this.plugin.kernel().cancel(this.id(), "redstone-guard-monitor");
       this.saveState();
    }
 
@@ -94,7 +95,7 @@ public final class RedstoneGuardModule extends AbstractModule implements Listene
    }
 
    private void startMonitor() {
-      this.plugin.commonPulse().register("redstone-guard-monitor", this.checkIntervalTicks, this::monitor);
+      this.plugin.kernel().onSecondGrid(this.id(), "redstone-guard-monitor", Slot.T15, this.checkIntervalTicks, this::monitor);
    }
 
    private void monitor() {

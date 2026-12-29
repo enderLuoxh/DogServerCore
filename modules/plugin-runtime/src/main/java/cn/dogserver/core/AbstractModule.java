@@ -21,7 +21,7 @@ public abstract class AbstractModule implements CoreModule {
          this.taskScope.close();
       }
 
-      this.taskScope = new ModuleTaskScope(this.plugin);
+      this.taskScope = new ModuleTaskScope(this.plugin, this.id());
    }
 
    protected final ModuleTaskScope tasks() {
@@ -43,6 +43,7 @@ public abstract class AbstractModule implements CoreModule {
    }
 
    final void cleanupListeners() {
+      this.plugin.kernel().cancelOwner(this.id());
       if (this.taskScope != null) {
          this.taskScope.close();
       }

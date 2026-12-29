@@ -128,7 +128,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
          this.loadHistoricalCounts("DogArena", "stats.yml", "wins", this.historicalArenaWins);
          this.loadHistoricalCounts("DogWarzone", "data.yml", "stats.extractions", this.historicalExtractions);
          this.register(this);
-         this.plugin.commonPulse().register("dog-achievements-flush", 1200L, this::checkProgressAndFlush);
+         this.plugin.kernel().onSecondGrid(this.id(), "dog-achievements-flush", 1200L, this::checkProgressAndFlush);
          AchievementResidenceLimits.start(this, super.plugin);
          for (Player player : Bukkit.getOnlinePlayers()) signs.request(player, true);
          this.readOnly = false;
@@ -145,7 +145,7 @@ public final class DogAchievementModule extends AbstractModule implements Listen
       }
       try {
          AchievementResidenceLimits.stop();
-         this.plugin.commonPulse().unregister(FLUSH_JOB);
+         this.plugin.kernel().cancel(this.id(), FLUSH_JOB);
          if (!this.readOnly) this.flush();
       } finally {
          this.readOnly = true;

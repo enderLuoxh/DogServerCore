@@ -20,14 +20,14 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.scheduler.BukkitTask;
+import cn.dogserver.core.CoreKernel;
 import org.geysermc.floodgate.api.FloodgateApi;
 
 public final class BedrockAuthenticationModule extends AbstractModule implements Listener {
    private final Map<UUID, BedrockAuthenticationModule.Pending> pending = new HashMap<>();
    private final Map<UUID, Player> restoringSessions = new ConcurrentHashMap<>();
    private final SecureRandom random = new SecureRandom();
-   private BukkitTask pulse;
+   private CoreKernel.Cancellation pulse;
    private long timeoutNanos;
    private long settleNanos;
    private long lastWarning;

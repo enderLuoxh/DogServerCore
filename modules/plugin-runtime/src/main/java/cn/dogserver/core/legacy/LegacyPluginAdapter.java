@@ -31,6 +31,7 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.HandlerList;
 import org.bukkit.generator.BiomeProvider;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.plugin.Plugin;
@@ -77,6 +78,21 @@ public abstract class LegacyPluginAdapter extends PluginBase {
 
    public final String legacyName() {
       return this.legacyName;
+   }
+
+   protected final void cancelOwnTasks() {
+      // Legacy delegates share Core's Bukkit plugin name; cancel by identity, not plugin equality.
+      for (var task : getServer().getScheduler().getPendingTasks()) {
+         if (task.getOwner() == this) task.cancel();
+      }
+   }
+
+   final void unregisterOwnListeners() {
+      for (var list : HandlerList.getHandlerLists()) {
+         for (var listener : list.getRegisteredListeners()) {
+            if (listener.getPlugin() == this) list.unregister(listener);
+         }
+      }
    }
 
    public final void setModuleEnabled(boolean var1) {
