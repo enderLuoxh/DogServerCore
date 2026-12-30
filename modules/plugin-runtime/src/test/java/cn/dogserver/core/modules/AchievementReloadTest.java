@@ -265,6 +265,7 @@ public final class AchievementReloadTest {
         });
         var task = mock(BukkitTask.class, (p,m,a) -> null);
         var scheduler = mock(BukkitScheduler.class, (p,m,a) -> {
+            if (m.getName().equals("getPendingTasks")) return List.of();
             if (m.getName().equals("runTaskLater") && a[0] == core) delays.add((Runnable) a[1]);
             if (m.getName().equals("runTaskAsynchronously") && a[0] == core) reads.add((Runnable) a[1]);
             if (m.getName().equals("runTask") && a[0] == core) callbacks.add((Runnable) a[1]);

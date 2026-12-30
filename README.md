@@ -42,6 +42,11 @@
 
 输出：build-gradle/libs/DogServerCore-2.0.3.jar。
 
+完成上述构建后，可选的成就重载集成回归使用当前 Core JAR 和自行准备的 LiteSignIn JAR：
+
+    pwsh -File tools/development/Test-AchievementReload.ps1 -LiteSignInJar "path/to/LiteSignIn.jar"
+（使用隔离临时测试数据，不启动服务器。）
+
 | 目录 | 内容 |
 | --- | --- |
 | [modules/](modules/) | 模块源码、资源及回归测试 |
