@@ -167,3 +167,11 @@ tasks.register('cumulusAbiRegression', JavaExec) {
     executable = 'D:/Java/25/bin/java.exe'
 }
 check.dependsOn tasks.named('cumulusAbiRegression')
+
+tasks.register('coreMaintenanceRegression', JavaExec) {
+    dependsOn testClasses, ':plugin-resources:processResources'
+    classpath = sourceSets.test.runtimeClasspath + files(rootProject.file('modules/plugin-resources/src/main/resources'))
+    mainClass = 'cn.dogserver.core.modules.CoreMaintenanceTest'
+    executable = 'D:/Java/25/bin/java.exe'
+}
+check.dependsOn tasks.named('coreMaintenanceRegression')

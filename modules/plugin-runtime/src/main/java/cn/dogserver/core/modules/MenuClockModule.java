@@ -68,7 +68,7 @@ public final class MenuClockModule extends AbstractModule implements Listener {
       }
 
       long var3 = Math.max(40L, this.plugin.getConfig().getLong("menu-clock.audit-interval-ticks", 100L));
-      this.plugin.kernel().onSecondGrid(this.id(), "menu-clock:audit", Slot.T5, var3, () -> {
+      this.plugin.kernel().onSecondGrid(this.id(), PULSE_JOB_ID, Slot.T5, var3, () -> {
          for (Player var2x : this.plugin.getServer().getOnlinePlayers()) {
             this.ensureClock(var2x);
          }
@@ -79,7 +79,7 @@ public final class MenuClockModule extends AbstractModule implements Listener {
    public void disable() {
       MenuClockUseGuard.stop(super.plugin);
       this.unregister(this);
-      this.plugin.kernel().cancel(this.id(), "menu-clock:audit");
+      this.plugin.kernel().cancel(this.id(), PULSE_JOB_ID);
 
       for (Player var2 : this.plugin.getServer().getOnlinePlayers()) {
          this.restoreHiddenClocks(var2);

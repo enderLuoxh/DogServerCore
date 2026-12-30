@@ -7,15 +7,8 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -29,8 +22,6 @@ import java.util.Map.Entry;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -74,8 +65,6 @@ public final class QRTP extends LegacyPluginAdapter implements Listener {
    private Method asyncChunkLoadMethod;
    private boolean asyncChunkLoadMethodChecked = false;
    private volatile QRTP.UpdateStatus updateStatus;
-   private volatile boolean updateCheckRunning = false;
-   private volatile long lastUpdateCheckMillis = 0L;
    private QrtpExpansion placeholderExpansion;
    private boolean stopping;
 
@@ -143,104 +132,6 @@ public final class QRTP extends LegacyPluginAdapter implements Listener {
          } catch (NoSuchMethodException var5) {
             return null;
          }
-      }
-   }
-
-   private void startUpdateCheck() {
-      if (!this.getConfig().getBoolean("updates.check-for-updates", true)) {
-         this.updateStatus = null;
-      } else if (!this.updateCheckRunning) {
-         long var1 = Math.max(1L, this.getConfig().getLong("updates.check-interval-minutes", 60L)) * 60000L;
-         long var3 = System.currentTimeMillis();
-         if (this.lastUpdateCheckMillis <= 0L || var3 - this.lastUpdateCheckMillis >= var1) {
-            String var5 = this.getConfig().getString("updates.modrinth-project", "qrtp");
-            if (var5 != null && !var5.isBlank()) {
-               this.updateCheckRunning = true;
-               this.lastUpdateCheckMillis = var3;
-               this.getServer().getScheduler().runTaskAsynchronously(this, () -> {
-                  try {
-                     String var2 = this.fetchLatestModrinthVersion(var5);
-                     if (var2 != null && !var2.isBlank()) {
-                        String var3x = this.getDescription().getVersion();
-                        if (this.isNewerVersion(var2, var3x)) {
-                           this.updateStatus = new QRTP.UpdateStatus(var2);
-                           this.getLogger().warning("A newer qRTP version is available on Modrinth: current " + var3x + ", latest " + var2 + ".");
-                        } else {
-                           this.updateStatus = null;
-                           this.getLogger().fine("qRTP is up to date. Current: " + var3x + ", latest: " + var2 + ".");
-                        }
-
-                        return;
-                     }
-
-                     this.getLogger().fine("qRTP update check returned no version.");
-                  } catch (IOException | InterruptedException | RuntimeException var7) {
-                     if (var7 instanceof InterruptedException) {
-                        Thread.currentThread().interrupt();
-                     }
-
-                     this.getLogger().fine("qRTP update check failed: " + var7.getMessage());
-                     return;
-                  } finally {
-                     this.updateCheckRunning = false;
-                  }
-               });
-            } else {
-               this.getLogger().warning("updates.modrinth-project is empty. Skipping qRTP update check.");
-            }
-         }
-      }
-   }
-
-   private String fetchLatestModrinthVersion(String var1) throws IOException, InterruptedException {
-      String var2 = URLEncoder.encode(var1, StandardCharsets.UTF_8);
-      URI var3 = URI.create("https://api.modrinth.com/v2/project/" + var2 + "/version?loaders=%5B%22paper%22,%22spigot%22,%22purpur%22%5D");
-      HttpRequest var4 = HttpRequest.newBuilder(var3)
-         .timeout(Duration.ofSeconds(5L))
-         .header("User-Agent", "qRTP/" + this.getDescription().getVersion() + " (Minecraft plugin update check)")
-         .GET()
-         .build();
-      HttpResponse var5 = HttpClient.newHttpClient().send(var4, BodyHandlers.ofString());
-      if (var5.statusCode() >= 200 && var5.statusCode() < 300) {
-         Matcher var6 = Pattern.compile("\"version_number\"\\s*:\\s*\"([^\"]+)\"").matcher((CharSequence)var5.body());
-         return var6.find() ? var6.group(1) : null;
-      } else {
-         this.getLogger().fine("Modrinth update check returned HTTP " + var5.statusCode() + ".");
-         return null;
-      }
-   }
-
-   private boolean isNewerVersion(String var1, String var2) {
-      String var3 = var1.replaceFirst("^[vV]", "");
-      String var4 = var2.replaceFirst("^[vV]", "");
-      String[] var5 = var3.split("[^0-9]+");
-      String[] var6 = var4.split("[^0-9]+");
-      int var7 = Math.max(var5.length, var6.length);
-
-      for (int var8 = 0; var8 < var7; var8++) {
-         int var10 = this.parseVersionPart(var5, var8);
-         int var9;
-         if (var10 > (var9 = this.parseVersionPart(var6, var8))) {
-            return true;
-         }
-
-         if (var10 < var9) {
-            return false;
-         }
-      }
-
-      return !var3.equalsIgnoreCase(var4) && var1.compareToIgnoreCase(var2) > 0;
-   }
-
-   private int parseVersionPart(String[] var1, int var2) {
-      if (var2 < var1.length && !var1[var2].isBlank()) {
-         try {
-            return Integer.parseInt(var1[var2]);
-         } catch (NumberFormatException var4) {
-            return 0;
-         }
-      } else {
-         return 0;
       }
    }
 
@@ -702,15 +593,6 @@ public final class QRTP extends LegacyPluginAdapter implements Listener {
 
    private int clampBiomeY(World var1, int var2) {
       return Math.max(var1.getMinHeight(), Math.min(var1.getMaxHeight() - 1, var2));
-   }
-
-   private ValidationResult validateCandidate(Location var1, RtpRequest var2, String var3) {
-      ValidationResult var4 = this.safeLocationValidator.validate(var1, this.shouldUseFullSafety(var2), var2.targetBiome);
-      if (!var4.safe()) {
-         this.logRejectedCandidate(var1, var3, var4.reason());
-      }
-
-      return var4;
    }
 
    private ValidationResult validateBaseCandidate(Location var1, RtpRequest var2, String var3) {

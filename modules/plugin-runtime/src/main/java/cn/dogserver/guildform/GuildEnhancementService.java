@@ -69,11 +69,11 @@ final class GuildEnhancementService implements Listener {
 
    void start() {
       Bukkit.getPluginManager().registerEvents(this, this.owner);
-      this.core.kernel().onSecondGrid("bedrock-guild-form", "guild-closed-applications", 200L, this::enforceClosedApplications);
+      this.core.kernel().onSecondGrid("bedrock-guild-form", APPLICATION_JOB_ID, 200L, this::enforceClosedApplications);
    }
 
    void close() {
-      this.core.kernel().cancel("bedrock-guild-form", "guild-closed-applications");
+      this.core.kernel().cancel("bedrock-guild-form", APPLICATION_JOB_ID);
       this.saveNow();
    }
 

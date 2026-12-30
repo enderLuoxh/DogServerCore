@@ -56,7 +56,6 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
    private static final String PULSE_JOB_ID = "titles-expiry-sync";
    private static final int TITLE_PREFIX_PRIORITY = 120;
    private static final long PERMANENT_OWNERSHIP = -1L;
-   private static final String LIMITED_MENU_TITLE = "&d&l限定永久称号";
    private static final List<String> FOOT_TRAVEL_TITLES = List.of(
       "achievement_foot_travel_1", "achievement_foot_travel_2", "achievement_foot_travel"
    );
@@ -95,7 +94,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
             }
          }, this));
          this.registerPlaceholders();
-         this.core().kernel().onSecondGrid("titles", "titles-expiry-sync", 1200L, () -> this.getServer().getOnlinePlayers().forEach(this::syncSelectedTitle));
+         this.core().kernel().onSecondGrid("titles", PULSE_JOB_ID, 1200L, () -> this.getServer().getOnlinePlayers().forEach(this::syncSelectedTitle));
          this.getLogger().info("[称号系统] v1.4.3 已启用：Java/基岩动态菜单、限时购买、权限化称号管理与发放审计。");
       } else {
          throw new IllegalStateException("未找到 Vault 或 LuckPerms 服务");
@@ -144,7 +143,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
 
    @Override
    public void onDisable() {
-      this.core().kernel().cancel("titles", "titles-expiry-sync");
+      this.core().kernel().cancel("titles", PULSE_JOB_ID);
       if (this.placeholderExpansion != null) {
          this.placeholderExpansion.unregister();
          this.placeholderExpansion = null;
@@ -804,7 +803,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
          User var4 = this.luckPerms.getPlayerAdapter(Player.class).getUser(var1);
          this.clearTitlePrefix(var4);
          String var5 = this.c(this.getConfig().getString("titles." + var2 + ".prefix", ""));
-         var4.data().add(PrefixNode.builder(var5, 120).build());
+         var4.data().add(PrefixNode.builder(var5, TITLE_PREFIX_PRIORITY).build());
          this.luckPerms.getUserManager().saveUser(var4);
          this.getConfig().set("selected." + var1.getUniqueId(), var2);
          this.saveConfig();
@@ -834,7 +833,7 @@ public final class DogTitles extends LegacyPluginAdapter implements Listener {
 
    private boolean isTitlePrefix(Node var1) {
       PrefixNode var2;
-      return var1 instanceof PrefixNode && (var2 = (PrefixNode)var1).getPriority() == 120;
+      return var1 instanceof PrefixNode && (var2 = (PrefixNode)var1).getPriority() == TITLE_PREFIX_PRIORITY;
    }
 
    @EventHandler

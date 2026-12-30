@@ -55,14 +55,14 @@ public final class BedrockItemGuardModule extends AbstractModule implements List
       this.register(this);
       this.plugin
          .kernel()
-         .onSecondGrid(this.id(), "bedrock-item-guard:audit", Slot.T0, var3, () -> this.plugin.getServer().getOnlinePlayers().forEach(var1x -> this.sanitize(var1x, "周期检查")));
+         .onSecondGrid(this.id(), PULSE_JOB_ID, Slot.T0, var3, () -> this.plugin.getServer().getOnlinePlayers().forEach(var1x -> this.sanitize(var1x, "周期检查")));
       this.plugin.getServer().getOnlinePlayers().forEach(var1x -> this.sanitize(var1x, "模块启用"));
    }
 
    @Override
    public void disable() {
       this.unregister(this);
-      this.plugin.kernel().cancel(this.id(), "bedrock-item-guard:audit");
+      this.plugin.kernel().cancel(this.id(), PULSE_JOB_ID);
       this.lastNoticeAt.clear();
    }
 

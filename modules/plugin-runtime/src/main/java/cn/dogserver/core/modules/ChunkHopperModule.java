@@ -100,7 +100,7 @@ public final class ChunkHopperModule extends AbstractModule implements Listener 
          }
       }
 
-      this.plugin.kernel().onSecondGrid(this.id(), "chunk-hopper", 20L, this::pulse);
+      this.plugin.kernel().onSecondGrid(this.id(), this.id(), 20L, this::pulse);
    }
 
    @Override
@@ -110,7 +110,7 @@ public final class ChunkHopperModule extends AbstractModule implements Listener 
       this.sessions.clear();
       this.sessionBlocks.clear();
       this.turns.clear();
-      this.plugin.kernel().cancel(this.id(), "chunk-hopper");
+      this.plugin.kernel().cancel(this.id(), this.id());
       this.active.clear();
       this.rotation.clear();
       this.cursors.clear();
@@ -222,6 +222,19 @@ public final class ChunkHopperModule extends AbstractModule implements Listener 
       this.turns.keySet().removeIf(var1x -> var1x.world.equals(var1.getWorld().getUID()));
    }
 
+   Entity[] collectibleEntities(Chunk chunk, List<Hopper> hoppers, long deadline) {
+      if (!chunk.isEntitiesLoaded() || !hasCollector(hoppers) || System.nanoTime() >= deadline) return null;
+      return chunk.getEntities();
+   }
+
+   private boolean hasCollector(List<Hopper> hoppers) {
+      for (Hopper hopper : hoppers) {
+         if (!"NONE".equals(hopper.getPersistentDataContainer().getOrDefault(this.target, PersistentDataType.STRING, "ALL"))
+            && hopper.getBlockData() instanceof org.bukkit.block.data.type.Hopper state && state.isEnabled()) return true;
+      }
+      return false;
+   }
+
    private void pulse() {
       for (int var1 = 0; var1 < 32; var1++) {
          Runnable var2 = this.uiJobs.poll();
@@ -249,7 +262,7 @@ public final class ChunkHopperModule extends AbstractModule implements Listener 
                this.cursors.remove(var5);
                this.turns.remove(var5);
             } else {
-               List var7 = this.hoppers(var6);
+               List<Hopper> var7 = this.hoppers(var6);
                if (var7.isEmpty()) {
                   this.savePositions(var6, var7);
                   this.active.remove(var5);
@@ -258,7 +271,9 @@ public final class ChunkHopperModule extends AbstractModule implements Listener 
                } else {
                   this.savePositions(var6, var7);
                   this.rotation.add(var5);
-                  Entity[] var8 = var6.getEntities();
+                  // getEntities materializes the entire chunk. Avoid it when collection is impossible.
+                  Entity[] var8 = collectibleEntities(var6, var7, var24);
+                  if (var8 == null) continue;
                   int var9 = this.cursors.getOrDefault(var5, 0);
 
                   int var10;

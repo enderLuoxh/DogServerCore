@@ -46,13 +46,13 @@ public final class DogRedPacket extends LegacyPluginAdapter implements Listener 
       this.getServer().getPluginManager().registerEvents(this, this);
       this.migrateLegacyActivePacket();
       long var2 = Math.max(100L, this.getConfig().getLong("settings.check-interval-seconds", 10L) * 20L);
-      this.core().kernel().onSecondGrid("red-packet", "red-packet-expiry", var2, () -> this.expireIfNeeded(true));
+      this.core().kernel().onSecondGrid("red-packet", PULSE_JOB_ID, var2, () -> this.expireIfNeeded(true));
       this.getLogger().info("[狗头币红包] v1.2.0 已启用：红包到期后自动退还未领取余额。");
    }
 
    @Override
    public void onDisable() {
-      this.core().kernel().cancel("red-packet", "red-packet-expiry");
+      this.core().kernel().cancel("red-packet", PULSE_JOB_ID);
    }
 
    @Override

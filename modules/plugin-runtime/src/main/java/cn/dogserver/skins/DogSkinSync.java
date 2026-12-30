@@ -89,9 +89,6 @@ import org.bukkit.inventory.MenuType;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.inventory.view.AnvilView;
-import org.geysermc.cumulus.form.Form;
-import org.geysermc.cumulus.form.SimpleForm;
-import org.geysermc.cumulus.util.FormImage.Type;
 import org.geysermc.floodgate.api.FloodgateApi;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.geyser.api.connection.GeyserConnection;
@@ -184,7 +181,7 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
             this.javaSkinBridge.start();
             this.getLogger().info("Java 观看基岩皮肤桥接已启用：原始皮肤内容缓存 / PacketEvents 定向下发 / MineSkin 签名。");
             Bukkit.getOnlinePlayers().stream().filter(this::looksBedrock).forEach(var1x -> this.javaSkinBridge.markBedrock(var1x.getUniqueId()));
-            this.core().kernel().onSecondGrid("skin-sync", "skin-java-viewers", 200L, () -> {
+            this.core().kernel().onSecondGrid("skin-sync", JAVA_BRIDGE_JOB_ID, 200L, () -> {
                for (Player var2x : Bukkit.getOnlinePlayers()) {
                   GeyserConnection var3x = this.geyserConnection(var2x.getUniqueId());
                   if (var3x != null) {
@@ -203,7 +200,7 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
          Bukkit.getPluginManager().registerEvents(new DogSkinSync.AuthMeHook(), this);
       }
 
-      this.core().kernel().onSecondGrid("skin-sync", "skin-state-save", 600L, this::saveStateIfDirty);
+      this.core().kernel().onSecondGrid("skin-sync", SAVE_JOB_ID, 600L, this::saveStateIfDirty);
       Bukkit.getScheduler().runTaskLater(this, () -> Bukkit.getOnlinePlayers().forEach(this::handlePlayer), 40L);
       this.getLogger().info("Java 皮肤获取/上传与 Java 观看基岩皮肤桥接已启用；基岩自身换肤由客户端和 Geyser 管理。");
       this.getLogger().info("请移除独立 GeyserSkinManager 与 SkinsRestorer，避免多个插件重复修改玩家档案。");
@@ -216,8 +213,8 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
       this.deferredProfiles.clear();
       this.forcedRefreshes.clear();
       this.manualBedrockFetches.clear();
-      this.core().kernel().cancel("skin-sync", "skin-state-save");
-      this.core().kernel().cancel("skin-sync", "skin-java-viewers");
+      this.core().kernel().cancel("skin-sync", SAVE_JOB_ID);
+      this.core().kernel().cancel("skin-sync", JAVA_BRIDGE_JOB_ID);
       if (this.javaSkinBridge != null) {
          this.javaSkinBridge.close();
          this.javaSkinBridge = null;
@@ -802,7 +799,7 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
             if (var6 != null && var6.has("properties")) {
                for (JsonElement var9 : var6.getAsJsonArray("properties")) {
                   JsonObject var10 = var9.getAsJsonObject();
-                  if ("textures".equals(string(var10, "name"))) {
+                  if (TEXTURES.equals(string(var10, "name"))) {
                      String var11 = string(var10, "signature");
                      if (var11.isBlank()) {
                         this.recordTransientFailure("Mojang 返回的正版皮肤缺少签名，保留原皮肤。");
@@ -868,7 +865,7 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
             byte[] var1 = Base64.getDecoder().decode(var0);
             if (var1.length != 0 && var1.length <= 65536) {
                JsonObject var2 = JsonParser.parseString(new String(var1, StandardCharsets.UTF_8)).getAsJsonObject();
-               JsonObject var3 = var2.getAsJsonObject("textures");
+               JsonObject var3 = var2.getAsJsonObject(TEXTURES);
                JsonObject var4 = var3 == null ? null : var3.getAsJsonObject("SKIN");
                String var5 = var4 == null ? "" : string(var4, "url");
                if (!var5.startsWith("https://textures.minecraft.net/texture/") && !var5.startsWith("http://textures.minecraft.net/texture/")) {
@@ -962,7 +959,7 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
             boolean var8 = var7.getProperties()
                .stream()
                .anyMatch(
-                  var1x -> "textures".equals(var1x.getName())
+                  var1x -> TEXTURES.equals(var1x.getName())
                      && var2.value().equals(var1x.getValue())
                      && var2.signature().equals(var1x.getSignature() == null ? "" : var1x.getSignature())
                );
@@ -996,11 +993,11 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
                return;
             }
 
-            var7.removeProperty("textures");
+            var7.removeProperty(TEXTURES);
             if (var2.signature().isBlank()) {
-               var7.setProperty(new ProfileProperty("textures", var2.value()));
+               var7.setProperty(new ProfileProperty(TEXTURES, var2.value()));
             } else {
-               var7.setProperty(new ProfileProperty("textures", var2.value(), var2.signature()));
+               var7.setProperty(new ProfileProperty(TEXTURES, var2.value(), var2.signature()));
             }
 
             var1.setPlayerProfile(var7);
@@ -1347,50 +1344,6 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
 
    private void showNativeSkinHelp(Player var1) {
       var1.sendMessage(color("&e基岩版请在客户端更衣室更换皮肤，服务器不接管你的外观。Java 玩家观看基岩皮肤的同步会继续保留。"));
-   }
-
-   private void legacyBedrockSkinMenu(Player var1) {
-      String var2 = this.assignmentFor(var1);
-      SimpleForm var3 = SimpleForm.builder()
-         .title("§d§l皮肤中心")
-         .content("§7当前来源：§f" + var2 + "\n§8沿用基岩客户端皮肤，由 Floodgate/Geyser 同步。")
-         .button("§a刷新客户端皮肤\n§7重新读取当前基岩外观", Type.PATH, "textures/items/compass_item")
-         .button("§e恢复客户端皮肤\n§7清除网页自定义皮肤", Type.PATH, "textures/items/name_tag")
-         .button("§f查看同步状态\n§7查看缓存与接口状态", Type.PATH, "textures/items/book_normal")
-         .button("§7返回上一页", Type.PATH, "textures/blocks/barrier")
-         .validResultHandler(var2x -> Bukkit.getScheduler().runTask(this, () -> {
-            if (var1.isOnline()) {
-               switch (var2x.clickedButtonId()) {
-                  case 0:
-                     this.refreshSkin(var1);
-                     break;
-                  case 1:
-                     this.clearAssignment(var1);
-                     break;
-                  case 2:
-                     this.openBedrockStatus(var1);
-                     break;
-                  case 3:
-                     Bukkit.dispatchCommand(var1, "dgeysermenu open personal_appearance");
-               }
-            }
-         }))
-         .build();
-      this.sendBedrockForm(var1, var3);
-   }
-
-   private void openBedrockStatus(Player var1) {
-      SimpleForm var2 = SimpleForm.builder()
-         .title("§6§l皮肤同步状态")
-         .content(this.statusText(var1))
-         .button("§7返回皮肤中心", Type.PATH, "textures/blocks/barrier")
-         .validResultHandler(var2x -> Bukkit.getScheduler().runTask(this, () -> {
-            if (var1.isOnline()) {
-               this.openBedrockSkinMenu(var1);
-            }
-         }))
-         .build();
-      this.sendBedrockForm(var1, var2);
    }
 
    private void openJavaSkinMenu(Player var1) {
@@ -2059,43 +2012,11 @@ public final class DogSkinSync extends LegacyPluginAdapter implements Listener, 
       }
    }
 
-   private String statusText(Player var1) {
-      long var2 = this.lastSuccess.get();
-      return "§f当前来源：§a"
-         + this.assignmentFor(var1)
-         + "\n§fGeyser：§a"
-         + (Bukkit.getPluginManager().isPluginEnabled("Geyser-Spigot") ? "已连接" : "未启用")
-         + "\n§fFloodgate：§a"
-         + (Bukkit.getPluginManager().isPluginEnabled("floodgate") ? "已连接" : "未启用")
-         + "\n§f当前基岩原始皮肤：§a"
-         + (this.rawSkins.containsKey(var1.getUniqueId()) ? "已读取" : "未读取")
-         + "\n§f签名皮肤缓存：§a"
-         + this.signedCache.size()
-         + "\n§f本机/NAT 地址：§a"
-         + (this.uploadServer == null ? "未启动" : this.uploadServer.localUrl())
-         + "\n§f玩家访问地址：§a"
-         + (this.uploadServer == null ? "未启动" : this.uploadServer.publicUrl())
-         + "\n§fMineSkin 签名：§a"
-         + (this.mineSkinConfigured() ? "已配置" : "缺少 API Key")
-         + "\n§f最近接口成功：§a"
-         + (var2 == 0L ? "本次启动尚无" : secondsAgo(var2) + " 秒前")
-         + (this.lastError.get().isBlank() ? "" : "\n§f最近错误：§e" + this.lastError.get());
-   }
-
    private boolean isBedrock(Player var1) {
       try {
          return Bukkit.getPluginManager().isPluginEnabled("floodgate") && FloodgateApi.getInstance().isFloodgatePlayer(var1.getUniqueId());
       } catch (Throwable var3) {
          return false;
-      }
-   }
-
-   private void sendBedrockForm(Player var1, Form var2) {
-      try {
-         FloodgateApi.getInstance().sendForm(var1.getUniqueId(), var2);
-      } catch (Throwable var4) {
-         this.getLogger().warning("无法向 " + var1.getName() + " 发送皮肤表单：" + shortMessage(var4));
-         var1.sendMessage(color("&c皮肤表单暂时无法打开，请稍后再试。"));
       }
    }
 

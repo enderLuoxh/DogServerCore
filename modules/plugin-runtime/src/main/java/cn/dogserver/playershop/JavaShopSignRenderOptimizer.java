@@ -343,7 +343,7 @@ final class JavaShopSignRenderOptimizer implements Listener {
       double var10 = var0 - (var6 + 0.5);
       double var12 = var2 - (var7 + 0.5);
       double var14 = var4 - (var8 + 0.5);
-      int var16 = var9 ? 6 : 5;
+      int var16 = var9 ? EXIT_DISTANCE : ENTER_DISTANCE;
       return var10 * var10 + var12 * var12 + var14 * var14 <= var16 * var16;
    }
 
@@ -354,10 +354,10 @@ final class JavaShopSignRenderOptimizer implements Listener {
       Location var5 = var1.getLocation();
       Set var6 = this.visible.computeIfAbsent(var2, var0 -> new HashSet<>());
       HashSet var7 = new HashSet();
-      int var8 = var5.getBlockX() - 6 >> 4;
-      int var9 = var5.getBlockX() + 6 >> 4;
-      int var10 = var5.getBlockZ() - 6 >> 4;
-      int var11 = var5.getBlockZ() + 6 >> 4;
+      int var8 = var5.getBlockX() - EXIT_DISTANCE >> 4;
+      int var9 = var5.getBlockX() + EXIT_DISTANCE >> 4;
+      int var10 = var5.getBlockZ() - EXIT_DISTANCE >> 4;
+      int var11 = var5.getBlockZ() + EXIT_DISTANCE >> 4;
 
       for (int var12 = var8; var12 <= var9; var12++) {
          for (int var13 = var10; var13 <= var11; var13++) {

@@ -210,7 +210,7 @@ public final class EntityCleanerModule extends AbstractModule implements Listene
 
       for (int var6 : this.config().getIntegerList("entity-cleaner.warning-seconds")) {
          if (var6 > 0 && var6 < var1) {
-            String var7 = "entity-cleaner-warning-" + var6;
+            String var7 = WARNING_JOB_PREFIX + var6;
             this.pulseJobs.add(var7);
             long var8 = (var1 - var6) * 20L;
             this.tasks.add(this.plugin.getServer().getScheduler().runTaskLater(this.plugin, () -> {
@@ -222,10 +222,10 @@ public final class EntityCleanerModule extends AbstractModule implements Listene
          }
       }
 
-      this.pulseJobs.add("entity-cleaner-clean");
-      this.plugin.kernel().onSecondGrid(this.id(), "entity-cleaner-clean", var3, this::clean);
-      this.pulseJobs.add("entity-cleaner-pressure");
-      this.plugin.kernel().onSecondGrid(this.id(), "entity-cleaner-pressure", 100L, this::pressureClean);
+      this.pulseJobs.add(CLEAN_JOB_ID);
+      this.plugin.kernel().onSecondGrid(this.id(), CLEAN_JOB_ID, var3, this::clean);
+      this.pulseJobs.add(PRESSURE_JOB_ID);
+      this.plugin.kernel().onSecondGrid(this.id(), PRESSURE_JOB_ID, 100L, this::pressureClean);
    }
 
    private void pressureClean() {
@@ -343,10 +343,7 @@ public final class EntityCleanerModule extends AbstractModule implements Listene
                      var1.chunkIndex = 0;
                      if (var1.worldIndex >= var1.worlds.size()) {
                         this.stopSweep();
-                        if (var1.pressure) {
-                           if (var1.monsters > 0) {
-                           }
-                        } else {
+                        if (!var1.pressure) {
                            this.reportClean(var1.items, var1.experience, var1.monsters);
                         }
 

@@ -13,6 +13,7 @@ public final class ModuleRegistry {
    private final Set<String> ids = new LinkedHashSet<>();
    private final Map<String, AbstractModule> modules = new LinkedHashMap<>();
    private final Map<String, Supplier<? extends AbstractModule>> pending = new LinkedHashMap<>();
+   private final Map<String, String> stopFailures = new LinkedHashMap<>();
    private final Map<String, String> failures = new LinkedHashMap<>();
 
    ModuleRegistry(DogServerCore var1) {
@@ -101,8 +102,11 @@ public final class ModuleRegistry {
 
    public void enableConfigured() {
       this.failures.clear();
+      this.failures.putAll(this.stopFailures);
+      this.stopFailures.clear();
 
       for (String id : this.ids) {
+         if (this.failures.containsKey(id)) continue;
          if (!this.plugin.getConfig().getBoolean("modules." + id, true)) {
             this.plugin.getLogger().info("模块已关闭: " + id);
          } else {
@@ -118,6 +122,11 @@ public final class ModuleRegistry {
       AbstractModule current = this.modules.get(id);
       if (current != null) this.disable(current);
       this.failures.remove(id);
+      String failure = this.stopFailures.remove(id);
+      if (failure != null) {
+         this.failures.put(id, failure);
+         return true;
+      }
       if (!this.plugin.getConfig().getBoolean("modules." + id, true)) {
          this.plugin.getLogger().info("模块保持关闭: " + id);
       } else {
@@ -172,6 +181,7 @@ public final class ModuleRegistry {
          try {
             var1.disable();
          } catch (Throwable var6) {
+            this.stopFailures.put(var1.id(), "关闭失败，本轮不重新加载: " + var6.getMessage());
             this.plugin.getLogger().warning("模块 " + var1.id() + " 关闭时出错: " + var6.getMessage());
          } finally {
             var1.markEnabled(false);

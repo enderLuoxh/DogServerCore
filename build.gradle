@@ -3,7 +3,7 @@ plugins { id 'base' }
 layout.buildDirectory = layout.projectDirectory.dir('build-gradle')
 allprojects {
     group = 'cn.dogserver'
-    version = '2.0.2'
+    version = '2.0.3'
     repositories { } // Pure Java domains require only the JDK.
 }
 subprojects {

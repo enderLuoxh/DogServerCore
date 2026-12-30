@@ -14,6 +14,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
 public final class BountyLifecycle {
+   private static final String EXPIRATION_JOB = "bounty-expiration";
    private static Object module;
    private static DogServerCore core;
    private static final long TTL = 2592000000L;
@@ -69,7 +70,7 @@ public final class BountyLifecycle {
       if (var3 != null) {
          for (String var5 : var3.getKeys(false)) {
             if (CHECK.contains(status(var5)) && !data().contains(root(var5) + ".expires-at")) {
-               data().set(root(var5) + ".expires-at", System.currentTimeMillis() + 2592000000L);
+               data().set(root(var5) + ".expires-at", System.currentTimeMillis() + TTL);
                data().set(root(var5) + ".expiry-policy", "30-day-grace-v1");
                var2 = true;
             }
@@ -80,12 +81,12 @@ public final class BountyLifecycle {
          ExperienceMenus.call(module, "saveOrPause", new Class[0]);
       }
 
-      var1.kernel().onSecondGrid("bounty-market", "bounty-expiration", 20L, BountyLifecycle::pulse);
+      var1.kernel().onSecondGrid("bounty-market", EXPIRATION_JOB, 20L, BountyLifecycle::pulse);
    }
 
    public static void stop() {
       if (core != null) {
-         core.kernel().cancel("bounty-market", "bounty-expiration");
+         core.kernel().cancel("bounty-market", EXPIRATION_JOB);
       }
 
       queue.clear();
@@ -113,7 +114,7 @@ public final class BountyLifecycle {
       }
 
       long var3 = data().getLong(root(var0) + ".created-at");
-      return var3 <= 0L ? Long.MAX_VALUE : (var3 > 9223372034262775807L ? Long.MAX_VALUE : var3 + 2592000000L);
+      return var3 <= 0L ? Long.MAX_VALUE : (var3 > Long.MAX_VALUE - TTL ? Long.MAX_VALUE : var3 + TTL);
    }
 
    private static boolean expired(String var0) {

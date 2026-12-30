@@ -509,10 +509,7 @@ public final class QQWhitelistBridge extends FeatureService implements Listener 
                            }
                         }
                      }
-                  } else if (!var2.equals("GROUP_AT_MESSAGE_CREATE") && !var2.equals("GROUP_MESSAGE_CREATE")) {
-                     if (var2.equals("C2C_MESSAGE_CREATE")) {
-                     }
-                  } else if (this.groups.contains(var4)) {
+                  } else if ((var2.equals("GROUP_AT_MESSAGE_CREATE") || var2.equals("GROUP_MESSAGE_CREATE")) && this.groups.contains(var4)) {
                      String var6 = text(var3, "id");
                      if (var6.isBlank()) {
                         return;

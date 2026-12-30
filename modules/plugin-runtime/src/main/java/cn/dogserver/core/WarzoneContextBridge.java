@@ -7,13 +7,27 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
-public final class WarzoneContextBridge {
+public final class WarzoneContextBridge implements org.bukkit.event.Listener {
    private final DogServerCore plugin;
-   private volatile Class<?> serviceType;
-   private volatile Class<?> providerType;
-   private volatile Method isWarzoneWorldMethod;
-   private volatile Method activeModeMethod;
-   private volatile Method openMainMenuMethod;
+   private record Api(ClassLoader loader, Class<?> type) {}
+   private record Binding(Object provider, Method world, Method active, Method menu) {
+      static Binding resolve(Object provider) throws NoSuchMethodException {
+         Class<?> type = provider.getClass();
+         return new Binding(provider, type.getMethod("isWarzoneWorld", World.class),
+            type.getMethod("activeMode", Player.class), type.getMethod("openMainMenu", Player.class));
+      }
+   }
+
+   private Api api;
+   private Binding binding;
+
+   @org.bukkit.event.EventHandler
+   public synchronized void dependencyDisabled(org.bukkit.event.server.PluginDisableEvent event) {
+      if ("DogWarzone".equals(event.getPlugin().getName())) {
+         api = null;
+         binding = null;
+      }
+   }
 
    public WarzoneContextBridge(DogServerCore var1) {
       this.plugin = var1;
@@ -24,14 +38,14 @@ public final class WarzoneContextBridge {
          return false;
       }
 
-      Object var2 = this.service();
+      Binding var2 = this.service();
       if (var2 == null) {
          return false;
       }
 
       try {
-         Method var3 = this.method(var2, WarzoneContextBridge.MethodKind.WORLD);
-         return Boolean.TRUE.equals(var3.invoke(var2, var1));
+         Method var3 = var2.world();
+         return Boolean.TRUE.equals(var3.invoke(var2.provider(), var1));
       } catch (ReflectiveOperationException var4) {
          this.plugin.getLogger().warning("查询战域世界失败：" + var4.getMessage());
          return false;
@@ -39,14 +53,14 @@ public final class WarzoneContextBridge {
    }
 
    public boolean isActive(Player var1) {
-      Object var2 = this.service();
+      Binding var2 = this.service();
       if (var2 == null) {
          return false;
       }
 
       try {
-         Method var3 = this.method(var2, WarzoneContextBridge.MethodKind.ACTIVE);
-         return var3.invoke(var2, var1) instanceof Optional var5 && var5.isPresent();
+         Method var3 = var2.active();
+         return var3.invoke(var2.provider(), var1) instanceof Optional var5 && var5.isPresent();
       } catch (ReflectiveOperationException var6) {
          return false;
       }
@@ -57,13 +71,13 @@ public final class WarzoneContextBridge {
    }
 
    public boolean isActiveMode(Player var1, String var2) {
-      Object var3 = this.service();
+      Binding var3 = this.service();
       if (var3 == null) {
          return false;
       }
 
       try {
-         if (this.method(var3, WarzoneContextBridge.MethodKind.ACTIVE).invoke(var3, var1) instanceof Optional var5 && !var5.isEmpty()) {
+         if (var3.active().invoke(var3.provider(), var1) instanceof Optional var5 && !var5.isEmpty()) {
             Object var6 = var5.get();
             return var2.equals(var6.getClass().getMethod("id").invoke(var6));
          } else {
@@ -75,13 +89,13 @@ public final class WarzoneContextBridge {
    }
 
    public boolean openMain(Player var1) {
-      Object var2 = this.service();
+      Binding var2 = this.service();
       if (var2 == null) {
          return false;
       }
 
       try {
-         this.method(var2, WarzoneContextBridge.MethodKind.MENU).invoke(var2, var1);
+         var2.menu().invoke(var2.provider(), var1);
          return true;
       } catch (ReflectiveOperationException var4) {
          this.plugin.getLogger().warning("打开战域总菜单失败：" + var4.getMessage());
@@ -89,49 +103,39 @@ public final class WarzoneContextBridge {
       }
    }
 
-   private Object service() {
-      if (!Bukkit.getPluginManager().isPluginEnabled("DogWarzone")) {
+   @org.bukkit.event.EventHandler
+   public synchronized void serviceRemoved(org.bukkit.event.server.ServiceUnregisterEvent event) {
+      if (api != null && event.getProvider().getService() == api.type()) {
+         api = null;
+         binding = null;
+      }
+   }
+
+   private synchronized Binding service() {
+      var dependency = Bukkit.getPluginManager().getPlugin("DogWarzone");
+      if (dependency == null || !dependency.isEnabled()) {
+         api = null;
+         binding = null;
          return null;
       }
-
       try {
-         Class var1 = this.serviceType;
-         if (var1 == null) {
-            var1 = Class.forName(
-               "cn.dogserver.warzone.api.WarzonePlatform", true, Bukkit.getPluginManager().getPlugin("DogWarzone").getClass().getClassLoader()
-            );
-            this.serviceType = var1;
+         ClassLoader loader = dependency.getClass().getClassLoader();
+         if (api == null || api.loader() != loader) {
+            binding = null;
+            api = new Api(loader, Class.forName("cn.dogserver.warzone.api.WarzonePlatform", true, loader));
          }
-
-         RegisteredServiceProvider var2 = Bukkit.getServicesManager().getRegistration(var1);
-         return var2 == null ? null : var2.getProvider();
-      } catch (Throwable var3) {
+         RegisteredServiceProvider<?> registration = Bukkit.getServicesManager().getRegistration(api.type());
+         Object provider = registration == null ? null : registration.getProvider();
+         return bind(provider);
+      } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
          return null;
       }
    }
 
-   private Method method(Object var1, WarzoneContextBridge.MethodKind var2) throws NoSuchMethodException {
-      Class var3 = var1.getClass();
-      if (this.providerType != var3) {
-         synchronized (this) {
-            if (this.providerType != var3) {
-               this.providerType = var3;
-               this.isWarzoneWorldMethod = var3.getMethod("isWarzoneWorld", World.class);
-               this.activeModeMethod = var3.getMethod("activeMode", Player.class);
-               this.openMainMenuMethod = var3.getMethod("openMainMenu", Player.class);
-            }
-         }
-      }
-      return switch (var2) {
-         case WORLD -> this.isWarzoneWorldMethod;
-         case ACTIVE -> this.activeModeMethod;
-         case MENU -> this.openMainMenuMethod;
-      };
-   }
-
-   private enum MethodKind {
-      WORLD,
-      ACTIVE,
-      MENU;
+   private Binding bind(Object provider) throws NoSuchMethodException {
+      if (binding != null && binding.provider() == provider) return binding;
+      binding = null;
+      if (provider != null) binding = Binding.resolve(provider);
+      return binding;
    }
 }

@@ -212,7 +212,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
                            String var10 = UUID.randomUUID().toString();
                            String var11 = "cages." + var10;
                            YamlConfiguration var12 = this.state.data();
-                           var12.set(var11 + ".status", "PENDING_DELIVERY");
+                           var12.set(var11 + ".status", STATUS_PENDING);
                            var12.set(var11 + ".owner", var2.getUniqueId().toString());
                            var12.set(var11 + ".source-entity", var4.getUniqueId().toString());
                            var12.set(var11 + ".source-world", var4.getWorld().getName());
@@ -229,7 +229,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
                            var4.remove();
                            this.removeOneFromMainHand(var2);
                            this.giveOrDrop(var2, this.createFilledCage(var10, var4.getType()));
-                           var12.set(var11 + ".status", "ACTIVE");
+                           var12.set(var11 + ".status", STATUS_ACTIVE);
                            this.state.saveNow();
                            var2.sendMessage("§a已将 §f" + this.displayType(var4.getType()) + " §a装入运输笼。");
                            this.play(var2, Sound.ITEM_BUNDLE_INSERT);
@@ -277,7 +277,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
                   } else {
                      String var6 = "cages." + var4;
                      YamlConfiguration var7 = this.state.data();
-                     if (!"ACTIVE".equals(var7.getString(var6 + ".status"))) {
+                     if (!STATUS_ACTIVE.equals(var7.getString(var6 + ".status"))) {
                         var2.sendMessage("§c这个运输笼已经失效或正在恢复，请联系管理员检查。");
                      } else {
                         String var8 = var7.getString(var6 + ".owner", "");
@@ -288,7 +288,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
                         } else {
                            String var9 = var7.getString(var6 + ".snapshot");
                            if (var9 != null && !var9.isBlank()) {
-                              var7.set(var6 + ".status", "RELEASING");
+                              var7.set(var6 + ".status", STATUS_RELEASING);
                               var7.set(var6 + ".release-world", var5.getWorld().getName());
                               var7.set(var6 + ".release-chunk-x", var5.getBlockX() >> 4);
                               var7.set(var6 + ".release-chunk-z", var5.getBlockZ() >> 4);
@@ -308,7 +308,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
                                  }
 
                                  for (String var14 : new HashSet<>(var10.getScoreboardTags())) {
-                                    if (var14.startsWith("dog_cage_")) {
+                                    if (var14.startsWith(RELEASE_TAG_PREFIX)) {
                                        var10.removeScoreboardTag(var14);
                                     }
                                  }
@@ -320,7 +320,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
                                     var10.remove();
                                  }
 
-                                 var7.set(var6 + ".status", "ACTIVE");
+                                 var7.set(var6 + ".status", STATUS_ACTIVE);
                                  this.state.saveNow();
                                  var2.sendMessage("§c释放失败，生物仍安全保存在运输笼内，请换一个位置重试。");
                                  this.plugin.getLogger().warning("释放生物运输笼 " + var4 + " 失败：" + var15.getMessage());
@@ -361,14 +361,14 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
          for (String var3 : new HashSet<>(var1.getKeys(false))) {
             String var4 = "cages." + var3;
             String var5 = this.state.data().getString(var4 + ".status");
-            if ("PENDING_DELIVERY".equals(var5)) {
+            if (STATUS_PENDING.equals(var5)) {
                if (!this.hasSourceCoordinates(var4)) {
                   this.plugin.getLogger().warning("运输笼 " + var3 + " 缺少来源区块，已保持待恢复状态以避免复制实体。");
                } else {
                   UUID var6 = this.uuid(this.state.data().getString(var4 + ".owner"));
                   this.scheduleSourceRecovery(var3, var4, var6);
                }
-            } else if ("RELEASING".equals(var5)) {
+            } else if (STATUS_RELEASING.equals(var5)) {
                this.scheduleReleasedRecovery(var3, var4);
             }
          }
@@ -380,7 +380,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
       if (var2 != null) {
          for (String var4 : new HashSet<>(var2.getKeys(false))) {
             String var5 = "cages." + var4;
-            if ("PENDING_DELIVERY".equals(this.state.data().getString(var5 + ".status"))
+            if (STATUS_PENDING.equals(this.state.data().getString(var5 + ".status"))
                && var1.getUniqueId().toString().equals(this.state.data().getString(var5 + ".owner"))) {
                if (!this.hasSourceCoordinates(var5)) {
                   this.plugin.getLogger().warning("玩家 " + var1.getName() + " 的运输笼 " + var4 + " 缺少来源区块，暂不自动归还以避免复制实体。");
@@ -401,7 +401,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
       }
 
       this.giveOrDrop(var1, this.createFilledCage(var2, var4));
-      this.state.data().set(var3 + ".status", "ACTIVE");
+      this.state.data().set(var3 + ".status", STATUS_ACTIVE);
       var1.sendMessage("§e检测到一次未完成的捕获，装有生物的运输笼已自动归还。");
    }
 
@@ -430,7 +430,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
                      if (this.plugin.isEnabled()) {
                         Bukkit.getScheduler().runTask(this.plugin, () -> {
                            this.recoveryChecks.remove(var7);
-                           if (var10 == this.recoveryEpoch && this.state != null && "PENDING_DELIVERY".equals(this.state.data().getString(var2 + ".status"))) {
+                           if (var10 == this.recoveryEpoch && this.state != null && STATUS_PENDING.equals(this.state.data().getString(var2 + ".status"))) {
                               if (var9x != null) {
                                  this.plugin.getLogger().warning("异步检查运输笼来源区块失败，记录将保留：" + var9x.getMessage());
                               } else {
@@ -470,7 +470,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
                if (this.plugin.isEnabled()) {
                   Bukkit.getScheduler().runTask(this.plugin, () -> {
                      this.recoveryChecks.remove(var5);
-                     if (var8 == this.recoveryEpoch && this.state != null && "RELEASING".equals(this.state.data().getString(var2 + ".status"))) {
+                     if (var8 == this.recoveryEpoch && this.state != null && STATUS_RELEASING.equals(this.state.data().getString(var2 + ".status"))) {
                         if (var7x != null) {
                            this.plugin.getLogger().warning("异步检查运输笼释放区块失败，记录将保留：" + var7x.getMessage());
                         } else {
@@ -487,7 +487,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
                            if (var8x) {
                               this.state.data().set(var2, null);
                            } else {
-                              this.state.data().set(var2 + ".status", "ACTIVE");
+                              this.state.data().set(var2 + ".status", STATUS_ACTIVE);
                            }
 
                            this.state.saveNow();
@@ -501,17 +501,7 @@ public final class CreatureTransportModule extends AbstractModule implements Lis
    }
 
    private String releaseTag(String var1) {
-      return "dog_cage_" + var1.replace("-", "");
-   }
-
-   private boolean wasReleasedFromCage(Entity var1) {
-      for (String var3 : var1.getScoreboardTags()) {
-         if (var3.startsWith("dog_cage_")) {
-            return true;
-         }
-      }
-
-      return false;
+      return RELEASE_TAG_PREFIX + var1.replace("-", "");
    }
 
    private boolean mayModify(Player var1, Location var2, boolean var3) {

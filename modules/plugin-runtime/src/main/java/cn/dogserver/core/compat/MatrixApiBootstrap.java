@@ -16,12 +16,12 @@ public final class MatrixApiBootstrap {
    public static void start(Object var0, DogServerCore var1) {
       stop(var0, var1);
       pending.put(var0, 0);
-      var1.kernel().onSecondGrid("matrix-compatibility", "matrix-api-bootstrap", 20L, () -> attempt(var0, var1));
+      var1.kernel().onSecondGrid("matrix-compatibility", JOB, 20L, () -> attempt(var0, var1));
    }
 
    public static void stop(Object var0, DogServerCore var1) {
       pending.remove(var0);
-      var1.kernel().cancel("matrix-compatibility", "matrix-api-bootstrap");
+      var1.kernel().cancel("matrix-compatibility", JOB);
    }
 
    private static Object call(Object var0, String var1, Class<?>[] var2, Object... var3) throws ReflectiveOperationException {

@@ -231,6 +231,7 @@ public final class DogServerCore extends JavaPlugin {
       this.asyncTasks = this.createAsyncPool();
       this.kernel = new CoreKernel(this);
       this.warzoneContext = new WarzoneContextBridge(this);
+      this.getServer().getPluginManager().registerEvents(this.warzoneContext, this);
       this.migration = new MigrationService(this);
       this.modules = new ModuleRegistry(this);
       this.registerModules();
@@ -348,12 +349,6 @@ public final class DogServerCore extends JavaPlugin {
          this.modules.register(this.menuModule);
       } catch (RuntimeException | LinkageError var50) {
          this.getLogger().warning("[依赖隔离] MiaoMenu 已跳过此阶段：".concat(var50.toString()));
-      }
-
-      try {
-         ;
-      } catch (RuntimeException | LinkageError var49) {
-         this.getLogger().warning("[模块初始化] 已移除的模块：".concat(var49.toString()));
       }
 
       try {
@@ -540,12 +535,6 @@ public final class DogServerCore extends JavaPlugin {
          this.modules.register(new LegacyDelegateModule(this, "bedrock-guild-form", () -> new BedrockGuildForm(this)));
       } catch (RuntimeException | LinkageError var13) {
          this.getLogger().warning("[依赖隔离] bedrock-guild-form 已跳过此阶段：".concat(var13.toString()));
-      }
-
-      try {
-         ;
-      } catch (RuntimeException | LinkageError var12) {
-         this.getLogger().warning("[模块初始化] 已移除的模块：".concat(var12.toString()));
       }
 
       try {

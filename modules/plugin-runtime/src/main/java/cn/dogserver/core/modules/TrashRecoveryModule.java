@@ -6,16 +6,12 @@ import cn.dogserver.core.io.BatchedYamlIO;
 import cn.dogserver.experience.ExperienceMenus;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
@@ -34,9 +30,14 @@ import org.bukkit.inventory.meta.ItemMeta;
 public final class TrashRecoveryModule extends AbstractModule implements Listener {
    private static final String PULSE_JOB_ID = "trash-recovery-purge";
    private final Map<UUID, List<TrashRecoveryModule.Entry>> entries = new HashMap<>();
-   private final AtomicLong saveGeneration = new AtomicLong();
-   private final Object saveLock = new Object();
    private File dataFile;
+   private boolean loaded;
+   private final java.util.LinkedHashSet<UUID> changed = new java.util.LinkedHashSet<>();
+   private final Map<String, List<Map<String, Object>>> rows = new LinkedHashMap<>();
+   private java.util.concurrent.CompletableFuture<Void> writing;
+   private boolean scheduled;
+   private int remaining;
+
 
    public TrashRecoveryModule(DogServerCore var1) {
       super(var1);
@@ -49,20 +50,32 @@ public final class TrashRecoveryModule extends AbstractModule implements Listene
 
    @Override
    public void enable() {
+      // Retry a failed stop before allowing load() to clear the in-memory records.
+      if (loaded) {
+         saveSynchronously();
+         loaded = false;
+      }
       this.plugin.migration().importLegacyConfig("DogTrashRecovery", "maintenance", "trash-recovery", "trash-recovery-config-v1");
       this.dataFile = this.plugin.migration().importLegacyData("DogTrashRecovery", "trash.yml", "trash-recovery.yml");
       this.load();
+      loaded = true;
       this.register(this);
       long var1 = Math.max(5L, this.config().getLong("trash-recovery.purge-interval-minutes", 10L));
-      this.plugin.kernel().onSecondGrid(this.id(), "trash-recovery-purge", var1 * 1200L, this::purgeAndSave);
+      this.plugin.kernel().onSecondGrid(this.id(), PULSE_JOB_ID, var1 * 1200L, this::purgeAndSave);
    }
 
    @Override
    public void disable() {
       this.unregister(this);
-      this.plugin.kernel().cancel(this.id(), "trash-recovery-purge");
-      this.saveSynchronously();
+      this.plugin.kernel().cancel(this.id(), PULSE_JOB_ID);
+      scheduled = false;
+      remaining = 0;
+      writing = null;
+      if (loaded) this.saveSynchronously();
+      loaded = false;
       this.entries.clear();
+      changed.clear();
+      rows.clear();
    }
 
    private YamlConfiguration config() {
@@ -77,6 +90,7 @@ public final class TrashRecoveryModule extends AbstractModule implements Listene
       if (var1 != null && var2 != null && !var2.getType().isAir() && var2.getAmount() >= 1) {
          this.purgeOwner(var1);
          List var3 = this.entries.computeIfAbsent(var1, var0 -> new ArrayList<>());
+         changed.add(var1);
          var3.add(new TrashRecoveryModule.Entry(System.currentTimeMillis(), var2.clone()));
          int var4 = Math.max(1, this.config().getInt("trash-recovery.max-stacks-per-player", 54));
 
@@ -170,9 +184,10 @@ public final class TrashRecoveryModule extends AbstractModule implements Listene
                      this.entries.remove(var3.getUniqueId());
                   }
 
+                  changed.add(var3.getUniqueId());
                   this.queueSave();
                   var3.updateInventory();
-                  this.plugin.getServer().getScheduler().runTask(this.plugin, () -> this.open(var3, var2.page()));
+                  this.tasks().next(() -> { if (var3.isOnline()) this.open(var3, var2.page()); });
                }
             }
          }
@@ -211,32 +226,46 @@ public final class TrashRecoveryModule extends AbstractModule implements Listene
          this.entries.remove(var1);
       }
 
+      if (var3 != var2.size()) changed.add(var1);
       return var3 != var2.size();
    }
 
    private void load() {
       this.entries.clear();
+      rows.clear();
+      changed.clear();
       if (this.dataFile.isFile()) {
-         YamlConfiguration var1 = YamlConfiguration.loadConfiguration(this.dataFile);
+         YamlConfiguration var1 = new YamlConfiguration();
+         try {
+            var1.load(this.dataFile);
+         } catch (IOException | org.bukkit.configuration.InvalidConfigurationException e) {
+            throw new IllegalStateException("找回记录读取失败，保留原文件", e);
+         }
 
          for (String var3 : var1.getKeys(false)) {
             try {
                UUID var4 = UUID.fromString(var3);
                ArrayList var5 = new ArrayList();
 
-               for (Map var7 : var1.getMapList(var3)) {
+               var records = var1.getList(var3);
+               if (records == null) throw new IllegalStateException("缺少记录列表");
+               for (Object record : records) {
+                  if (!(record instanceof Map<?, ?> var7)) throw new IllegalStateException("记录格式错误");
                   Object var8 = var7.get("time");
                   Object var9 = var7.get("item");
                   if (var8 instanceof Number var10 && var9 instanceof ItemStack var11) {
                      var5.add(new TrashRecoveryModule.Entry(var10.longValue(), var11.clone()));
+                  } else {
+                     throw new IllegalStateException("缺少时间或物品");
                   }
                }
 
                if (!var5.isEmpty()) {
                   this.entries.put(var4, var5);
+                  changed.add(var4);
                }
             } catch (RuntimeException var12) {
-               this.plugin.getLogger().warning("忽略损坏的掉落物找回记录: " + var3);
+               throw new IllegalStateException("掉落物找回记录损坏，保留原文件: " + var3, var12);
             }
          }
 
@@ -246,9 +275,55 @@ public final class TrashRecoveryModule extends AbstractModule implements Listene
    }
 
    private void queueSave() {
-      if (this.dataFile != null) {
-         BatchedYamlIO.save(this.plugin, this.dataFile, this.snapshotYaml());
+      if (!scheduled && dataFile != null) {
+         scheduled = true;
+         tasks().next(this::flushBatch);
       }
+   }
+
+   private void flushBatch() {
+      scheduled = false;
+      if (writing != null) {
+         if (!writing.isDone()) {
+            queueSave();
+            return;
+         }
+         boolean failed = writing.isCompletedExceptionally();
+         writing = null;
+         if (failed) {
+            scheduled = true;
+            tasks().later(() -> {
+               if (changed.isEmpty()) submitRows();
+               else flushBatch();
+            }, 100L);
+            return;
+         }
+      }
+      if (changed.isEmpty()) return;
+      // Count the current cohort only. Later changes wait their turn even under continuous load.
+      if (remaining == 0) remaining = changed.size();
+      long started = System.nanoTime();
+      int count = 0;
+      do {
+         UUID id = changed.removeFirst();
+         List<Entry> items = entries.get(id);
+         if (items == null) rows.remove(id.toString());
+         else {
+            // Entry stacks are private clones. Claims replace entries and never mutate a published stack.
+            List<Map<String, Object>> list = new ArrayList<>(items.size());
+            for (Entry item : items) list.add(Map.of("time", item.time(), "item", item.item()));
+            rows.put(id.toString(), List.copyOf(list));
+         }
+         remaining--;
+      } while (remaining > 0 && ++count < 16 && System.nanoTime() - started < 500_000L);
+      if (remaining > 0) queueSave();
+      else submitRows();
+   }
+
+   private void submitRows() {
+      scheduled = false;
+      writing = BatchedYamlIO.saveSnapshot(plugin, dataFile, new LinkedHashMap<>(rows));
+      queueSave();
    }
 
    private void saveSynchronously() {
@@ -270,7 +345,7 @@ public final class TrashRecoveryModule extends AbstractModule implements Listene
          for (TrashRecoveryModule.Entry var6 : (java.lang.Iterable<TrashRecoveryModule.Entry>) (List)var3.getValue()) {
             LinkedHashMap var7 = new LinkedHashMap();
             var7.put("time", var6.time());
-            var7.put("item", var6.item().clone());
+            var7.put("item", var6.item());
             var4.add(var7);
          }
 
@@ -278,24 +353,6 @@ public final class TrashRecoveryModule extends AbstractModule implements Listene
       }
 
       return var1;
-   }
-
-   private void writeAtomically(File var1, String var2) {
-      if (var1 != null) {
-         try {
-            Files.createDirectories(var1.toPath().getParent());
-            File var3 = new File(var1.getParentFile(), var1.getName() + ".tmp");
-            Files.writeString(var3.toPath(), var2, StandardCharsets.UTF_8);
-
-            try {
-               Files.move(var3.toPath(), var1.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException var5) {
-               Files.move(var3.toPath(), var1.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            }
-         } catch (IOException var6) {
-            this.plugin.getLogger().severe("保存掉落物找回数据失败: " + var6.getMessage());
-         }
-      }
    }
 
    private ItemStack menuItem(Material var1, String var2) {

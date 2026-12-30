@@ -64,13 +64,13 @@ public final class PaidFlightModule extends AbstractModule implements Listener {
       this.register(this);
       this.plugin
          .kernel()
-         .onSecondGrid(this.id(), "paid-flight-enforcement", Math.max(20L, this.config().getLong("flight.audit-interval-ticks", 20L)), this::enforceFlights);
+         .onSecondGrid(this.id(), PULSE_JOB_ID, Math.max(20L, this.config().getLong("flight.audit-interval-ticks", 20L)), this::enforceFlights);
    }
 
    @Override
    public void disable() {
       this.unregister(this);
-      this.plugin.kernel().cancel(this.id(), "paid-flight-enforcement");
+      this.plugin.kernel().cancel(this.id(), PULSE_JOB_ID);
 
       for (Player var2 : this.plugin.getServer().getOnlinePlayers()) {
          this.removeMiningFix(var2);

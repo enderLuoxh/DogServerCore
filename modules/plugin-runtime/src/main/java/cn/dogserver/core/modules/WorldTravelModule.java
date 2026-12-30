@@ -295,14 +295,16 @@ public final class WorldTravelModule extends AbstractModule implements Listener 
                   } else {
                      this.remember(var1, var2);
                      Location var7x = var6xx;
-                     var1.teleportAsync(var7x).whenComplete((var2xxx, var3xxx) -> Bukkit.getScheduler().runTask(this.plugin, () -> {
-                        this.transfersInProgress.remove(var1.getUniqueId());
-                        if (var1.isOnline()) {
-                           if (var3xxx != null || !Boolean.TRUE.equals(var2xxx)) {
-                              var1.sendMessage("§c传送失败，原位置和物品状态保持不变。");
+                     BagTravelHint hint = BagTravelHint.before(var1, var7x);
+                     var1.teleportAsync(var7x).whenComplete((var2xxx, var3xxx) -> {
+                        boolean bagBlocked = var3xxx == null && BagTravelHint.confirmed(hint, var2xxx);
+                        Bukkit.getScheduler().runTask(this.plugin, () -> {
+                           this.transfersInProgress.remove(var1.getUniqueId());
+                           if (var1.isOnline() && (var3xxx != null || !Boolean.TRUE.equals(var2xxx))) {
+                              var1.sendMessage(BagTravelHint.message("§c传送失败，原位置和物品状态保持不变。", bagBlocked));
                            }
-                        }
-                     }));
+                        });
+                     });
                   }
                } else {
                   this.failTransfer(var1, var6x != null ? "§c目标区块加载失败，传送已安全取消。" : "§e你的位置已改变，本次跨世界传送已取消。");

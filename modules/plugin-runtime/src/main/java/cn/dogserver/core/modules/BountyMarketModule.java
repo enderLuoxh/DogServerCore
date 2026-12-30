@@ -55,6 +55,10 @@ import org.geysermc.cumulus.util.FormImage.Type;
 import org.geysermc.floodgate.api.FloodgateApi;
 
 public final class BountyMarketModule extends AbstractModule implements Listener {
+   static int itemLimit(String type) {
+      return "POOL_ITEM".equals(type) ? POOL_ITEM_LIMIT : SINGLE_ITEM_LIMIT;
+   }
+
    private static final int SINGLE_ITEM_LIMIT = 2304;
    private static final int POOL_ITEM_LIMIT = 1000000;
    private final Map<UUID, Inventory> menus = new HashMap<>();
@@ -74,7 +78,21 @@ public final class BountyMarketModule extends AbstractModule implements Listener
    private Path file;
    private Economy economy;
    private boolean readOnly;
+   // Main thread only. Keep a pool locked from before Vault until PAID reaches disk.
+   private final Set<String> settling = new HashSet<>();
+   private final Set<String> awaiting = new HashSet<>();
+   private boolean needsFlush;
    private Map<String, String> chineseNames = Map.of();
+
+   private void finishSettlementWrites() {
+      if (!needsFlush) return;
+      try {
+         BatchedYamlIO.saveNow(plugin, file.toFile(), data);
+         needsFlush = false;
+      } catch (IOException error) {
+         throw new IllegalStateException("多人收购记录尚未写入，暂停重载", error);
+      }
+   }
 
    public BountyMarketModule(DogServerCore var1) {
       super(var1);
@@ -87,6 +105,7 @@ public final class BountyMarketModule extends AbstractModule implements Listener
 
    @Override
    public void enable() {
+      finishSettlementWrites();
       RegisteredServiceProvider var1 = Bukkit.getServicesManager().getRegistration(Economy.class);
       if (var1 == null) {
          throw new IllegalStateException("玩家悬赏需要 Vault 经济服务");
@@ -191,6 +210,8 @@ public final class BountyMarketModule extends AbstractModule implements Listener
    @Override
    public void disable() {
       BountyLifecycle.stop();
+      settling.clear();
+      awaiting.clear();
 
       for (Inventory var2 : this.anvilMenus.values()) {
          var2.clear();
@@ -208,6 +229,7 @@ public final class BountyMarketModule extends AbstractModule implements Listener
       this.anvilMenus.clear();
       this.anvilTransitions.clear();
       this.pendingInputs.clear();
+      finishSettlementWrites();
    }
 
    private String root(String var1) {
@@ -913,7 +935,7 @@ public final class BountyMarketModule extends AbstractModule implements Listener
                switch (var4) {
                   case "AMOUNT":
                      int var9 = Integer.parseInt(var6);
-                     int var10 = var5.type().equals("POOL_ITEM") ? 1000000 : 2304;
+                     int var10 = itemLimit(var5.type());
                      if (var9 >= 1 && var9 <= var10) {
                         this.drafts.put(var3, var5.withAmount(var9));
                         break;
@@ -976,27 +998,6 @@ public final class BountyMarketModule extends AbstractModule implements Listener
       }
    }
 
-   private void listChat(Player var1) {
-      List var2 = this.visible();
-      var1.sendMessage("§6§l玩家悬赏 §7(" + var2.size() + " 条进行中)");
-
-      for (String var4 : (java.lang.Iterable<String>) var2.stream().limit(20L).toList()) {
-         var1.sendMessage(
-            "§e#"
-               + var4
-               + " §f"
-               + this.description(var4)
-               + " §6"
-               + this.data.getDouble(this.root(var4) + ".reward")
-               + " 狗头币 §7["
-               + this.displayStatus(var4)
-               + "]"
-         );
-      }
-
-      var1.sendMessage("§7使用 /dogbounty view <编号> 查看操作。");
-   }
-
    private void view(Player var1, String var2) {
       if (!this.data.contains(this.root(var2))) {
          var1.sendMessage("§c悬赏不存在。");
@@ -1026,7 +1027,7 @@ public final class BountyMarketModule extends AbstractModule implements Listener
                Material var8 = null;
                if (var2.equals("ITEM") || var2.equals("POOL_ITEM")) {
                   var8 = Material.matchMaterial(var3);
-                  int var9 = var2.equals("POOL_ITEM") ? 1000000 : 2304;
+                  int var9 = itemLimit(var2);
                   if (var8 == null || !var8.isItem() || var8.isAir() || var4 < 1 || var4 > var9) {
                      var1.sendMessage("§c物品或数量无效（1 到 " + var9 + "）。");
                      return;
@@ -1382,11 +1383,38 @@ public final class BountyMarketModule extends AbstractModule implements Listener
       }
    }
 
-   private void processPoolSettlement(String var1) {
+   private void processPoolSettlement(String id) {
+      if (!settling.add(id)) return;
+      try {
+         settleNext(id);
+      } finally {
+         if (!awaiting.contains(id)) settling.remove(id);
+      }
+   }
+
+   private void confirmPayment(String id, UUID recipient, long cents, java.util.concurrent.CompletableFuture<Void> saved) {
+      if (!awaiting.contains(id)) return;
+      if (!saved.isDone()) {
+         tasks().next(() -> confirmPayment(id, recipient, cents, saved));
+         return;
+      }
+      awaiting.remove(id);
+      settling.remove(id);
+      if (saved.isCompletedExceptionally()) {
+         readOnly = true;
+         plugin.getLogger().severe("多人收购付款后保存失败，已暂停交易，请核对 #" + id);
+         return;
+      }
+      if (awaiting.isEmpty() && !readOnly) needsFlush = false;
+      Player player = Bukkit.getPlayer(recipient);
+      if (player != null) player.sendMessage("§a多人收购 #" + id + " 已结算，获得 " + String.format(Locale.ROOT, "%.2f", cents / 100.0) + " 狗头币。");
+      processPoolSettlement(id);
+   }
+
+   private void settleNext(String var1) {
       if (!this.readOnly && this.poolType(var1) && this.status(var1).equals("POOL_SETTLING")) {
          String var2 = this.root(var1);
          ConfigurationSection var3 = this.data.getConfigurationSection(var2 + ".contributors");
-         int var4 = 0;
          if (var3 != null) {
             for (String var6 : var3.getKeys(false)) {
                String var7 = var2 + ".contributors." + var6;
@@ -1411,21 +1439,11 @@ public final class BountyMarketModule extends AbstractModule implements Listener
                   }
 
                   this.data.set(var7 + ".payout-status", "PAID");
-                  if (!this.saveOrPause()) {
-                     return;
-                  }
-
-                  Player var10 = Bukkit.getPlayer(UUID.fromString(var6));
-                  if (var10 != null) {
-                     var10.sendMessage(
-                        "§a多人收购 #" + var1 + " 已结算，获得 " + String.format(Locale.ROOT, "%.2f", this.data.getLong(var7 + ".payout-cents") / 100.0) + " 狗头币。"
-                     );
-                  }
-
-                  if (++var4 >= 2) {
-                     this.tasks().next(() -> this.processPoolSettlement(var1));
-                     return;
-                  }
+                  needsFlush = true;
+                  var saved = BatchedYamlIO.save(plugin, file.toFile(), data);
+                  awaiting.add(var1);
+                  confirmPayment(var1, UUID.fromString(var6), data.getLong(var7 + ".payout-cents"), saved);
+                  return;
                }
             }
          }
@@ -1614,6 +1632,10 @@ public final class BountyMarketModule extends AbstractModule implements Listener
          return true;
       }
 
+      if (var2.length >= 3 && settling.contains(var2[2])) {
+         var1.sendMessage("§e该收购正在结算，等待写入完成。");
+         return true;
+      }
       if (var2.length == 3 && var2[1].equalsIgnoreCase("resumepool")) {
          if (this.poolType(var2[2]) && this.status(var2[2]).equals("POOL_SETTLING")) {
             this.processPoolSettlement(var2[2]);
@@ -2038,7 +2060,7 @@ public final class BountyMarketModule extends AbstractModule implements Listener
          ? CustomForm.builder()
             .title(var2.equals("POOL_ITEM") ? "发布多人长期收购" : "发布物品需求")
             .input("物品名称（默认手持物品，可输入中文名称）", "例如：白桦木楼梯", var4)
-            .input("数量", var2.equals("POOL_ITEM") ? "1-1000000" : "1-2304", var2.equals("POOL_ITEM") ? "1728" : "64")
+            .input("数量", "1-" + itemLimit(var2), var2.equals("POOL_ITEM") ? "1728" : "64")
             .input("预付报酬", "狗头币", var2.equals("POOL_ITEM") ? "1000" : "100")
          : CustomForm.builder().title("发布建造委托").input("施工说明", "4-80 字", "").input("预付报酬", "狗头币", "100");
       var5.validResultHandler(var3x -> Bukkit.getScheduler().runTask(this.plugin, () -> {
@@ -2048,7 +2070,7 @@ public final class BountyMarketModule extends AbstractModule implements Listener
                if (!var2.equals("BUILD")) {
                   Material var9 = this.materialFromInput(var3x.asInput(0));
                   int var6 = Integer.parseInt(var3x.asInput(1).strip());
-                  int var7 = var2.equals("POOL_ITEM") ? 1000000 : 2304;
+                  int var7 = itemLimit(var2);
                   if (var9 == null || !var9.isItem() || var9.isAir() || var6 < 1 || var6 > var7) {
                      throw new IllegalArgumentException("物品或数量无效（1 到 " + var7 + "）");
                   }

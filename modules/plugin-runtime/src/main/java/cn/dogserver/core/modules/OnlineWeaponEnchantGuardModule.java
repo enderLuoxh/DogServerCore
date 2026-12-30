@@ -85,12 +85,12 @@ public final class OnlineWeaponEnchantGuardModule extends AbstractModule {
       );
       this.auditFile = this.plugin.getDataFolder().toPath().resolve("audit/online-weapon-enchants.jsonl");
       this.nextPlayer = 0;
-      this.plugin.kernel().onSecondGrid(this.id(), "online-weapon-enchant-guard:audit", Slot.T10, 20L, this::pulse);
+      this.plugin.kernel().onSecondGrid(this.id(), JOB, Slot.T10, 20L, this::pulse);
    }
 
    @Override
    public void disable() {
-      this.plugin.kernel().cancel(this.id(), "online-weapon-enchant-guard:audit");
+      this.plugin.kernel().cancel(this.id(), JOB);
       this.nextPlayer = 0;
    }
 

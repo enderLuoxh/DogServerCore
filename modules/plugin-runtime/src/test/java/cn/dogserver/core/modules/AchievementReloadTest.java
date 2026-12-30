@@ -30,15 +30,15 @@ public final class AchievementReloadTest {
     private static final String OWNED = "owned." + ID + "." + TITLE;
     private static final String PROOF = "admin-grants." + ID + "." + TITLE;
     private static final List<String> messages = new ArrayList<>();
-    private static final List<Runnable> delays = new ArrayList<>();
+    static final List<Runnable> delays = new ArrayList<>();
     private static final List<EventExecutor> listeners = new ArrayList<>();
     private static final List<SimpleForm> forms = new ArrayList<>();
     private static int checks, lookups;
-    private static final Deque<Runnable> reads = new ArrayDeque<>(), callbacks = new ArrayDeque<>();
+    static final Deque<Runnable> reads = new ArrayDeque<>(), callbacks = new ArrayDeque<>();
     private static boolean onlineDuringReload;
-    private static Player player;
-    private static DogServerCore core;
-    private static ModuleRegistry registry;
+    static Player player;
+    static DogServerCore core;
+    static ModuleRegistry registry;
     private static Path achievements, titles;
     private static boolean titlesAvailable = true;
 
@@ -210,7 +210,7 @@ public final class AchievementReloadTest {
         check(delays.size() == 3, "sign event schedules refreshes");
     }
 
-    private static void reload(String id) throws Exception { command(player, "dogcore", "reload", id); }
+    static void reload(String id) throws Exception { command(player, "dogcore", "reload", id); }
 
     private static void command(CommandSender sender, String name, String... args) throws Exception {
         var method = DogServerCore.class.getDeclaredMethod("dispatchCommand", CommandSender.class, Command.class, String.class, String[].class);
@@ -221,7 +221,13 @@ public final class AchievementReloadTest {
         check((boolean) method.invoke(core, sender, command, name, args), "handled /" + name);
     }
 
-    private static void bootstrap(Path root) throws Exception {
+    static <T> T allocate(Class<T> type) throws Exception {
+        var unsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        unsafe.setAccessible(true);
+        return type.cast(((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(type));
+    }
+
+    static void bootstrap(Path root) throws Exception {
         Path folder = Files.createDirectories(root.resolve("plugins/DogServerCore"));
         achievements = Files.createDirectories(folder.resolve("data/achievements")).resolve("state.yml");
         titles = folder.resolve("data/titles/state.yml");
@@ -235,9 +241,7 @@ public final class AchievementReloadTest {
                 """);
         var log = Logger.getAnonymousLogger();
         log.setUseParentHandlers(false);
-        var unsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        unsafe.setAccessible(true);
-        core = (DogServerCore) ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(DogServerCore.class);
+        core = allocate(DogServerCore.class);
         var fixtureLoader = new ClassLoader(getLoader()) {
             @Override public Class<?> loadClass(String name) throws ClassNotFoundException {
                 return switch (name) {
@@ -276,6 +280,7 @@ public final class AchievementReloadTest {
             case "getScheduler" -> scheduler;
             case "getOnlinePlayers" -> onlineDuringReload ? List.of(player) : List.of();
             case "isPrimaryThread" -> true;
+            case "getCurrentTick" -> 0;
             case "getPlayerExact" -> player;
             case "getPlayer" -> { lookups++; yield player; }
             case "dispatchCommand" -> throw new AssertionError("must not use console dispatch for awards");
@@ -326,13 +331,13 @@ public final class AchievementReloadTest {
         return constructor.newInstance(core);
     }
 
-    private static YamlConfiguration read(Path file) throws Exception {
+    static YamlConfiguration read(Path file) throws Exception {
         var yaml = new YamlConfiguration();
         yaml.load(file.toFile());
         return yaml;
     }
 
-    private static Field field(Object target, String name) throws Exception {
+    static Field field(Object target, String name) throws Exception {
         for (Class<?> type = target.getClass(); type != null; type = type.getSuperclass()) {
             try {
                 var f = type.getDeclaredField(name);
@@ -343,7 +348,7 @@ public final class AchievementReloadTest {
         throw new NoSuchFieldException(name);
     }
 
-    private static <T> T mock(Class<T> type, InvocationHandler handler) {
+    static <T> T mock(Class<T> type, InvocationHandler handler) {
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p,m,a) -> switch (m.getName()) {
             case "hashCode" -> System.identityHashCode(p);
             case "equals" -> p == a[0];

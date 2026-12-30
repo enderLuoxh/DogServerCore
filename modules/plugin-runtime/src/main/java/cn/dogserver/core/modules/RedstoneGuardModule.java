@@ -70,7 +70,7 @@ public final class RedstoneGuardModule extends AbstractModule implements Listene
    @Override
    public void disable() {
       this.unregister(this);
-      this.plugin.kernel().cancel(this.id(), "redstone-guard-monitor");
+      this.plugin.kernel().cancel(this.id(), PULSE_JOB_ID);
       this.saveState();
    }
 
@@ -95,7 +95,7 @@ public final class RedstoneGuardModule extends AbstractModule implements Listene
    }
 
    private void startMonitor() {
-      this.plugin.kernel().onSecondGrid(this.id(), "redstone-guard-monitor", Slot.T15, this.checkIntervalTicks, this::monitor);
+      this.plugin.kernel().onSecondGrid(this.id(), PULSE_JOB_ID, Slot.T15, this.checkIntervalTicks, this::monitor);
    }
 
    private void monitor() {

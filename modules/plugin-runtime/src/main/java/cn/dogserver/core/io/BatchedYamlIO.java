@@ -29,6 +29,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ThreadPoolExecutor.AbortPolicy;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -55,14 +56,22 @@ public final class BatchedYamlIO {
       BatchedYamlIO.Service var4 = SERVICES.computeIfAbsent(var0, BatchedYamlIO.Service::new);
       return var4.files
          .computeIfAbsent(var1.toPath().toAbsolutePath().normalize(), var1x -> new BatchedYamlIO.State(var4, var1x))
-         .request(var2, var0.isEnabled(), var3);
+         .request(() -> detach(var2, 0), var0.isEnabled(), var3);
+   }
+
+   /** Caller owns an immutable snapshot, including all nested item stacks. Only freeze runs on the pump. */
+   public static CompletableFuture<Void> saveSnapshot(JavaPlugin plugin, File file, Map<String, ?> snapshot) {
+      main();
+      Service service = SERVICES.computeIfAbsent(plugin, Service::new);
+      return service.files.computeIfAbsent(file.toPath().toAbsolutePath().normalize(), path -> new State(service, path))
+         .request(() -> snapshot, plugin.isEnabled(), null);
    }
 
    public static void saveNow(JavaPlugin var0, File var1, YamlConfiguration var2) throws IOException {
       main();
       BatchedYamlIO.Service var3 = SERVICES.computeIfAbsent(var0, BatchedYamlIO.Service::new);
       BatchedYamlIO.State var4 = var3.files.computeIfAbsent(var1.toPath().toAbsolutePath().normalize(), var1x -> new BatchedYamlIO.State(var3, var1x));
-      CompletableFuture var5 = var4.request(var2, false, null);
+      CompletableFuture var5 = var4.request(() -> detach(var2, 0), false, null);
       var4.finishOnMain();
       await(var5);
    }
@@ -255,7 +264,7 @@ public final class BatchedYamlIO {
    private static final class State {
       final BatchedYamlIO.Service service;
       final Path target;
-      YamlConfiguration requested;
+      Supplier<Object> requested;
       CompletableFuture<Void> requestedFuture;
       Consumer<String> requestedCommit;
       BatchedYamlIO.Capture capture;
@@ -271,7 +280,7 @@ public final class BatchedYamlIO {
          this.target = var2;
       }
 
-      CompletableFuture<Void> request(YamlConfiguration var1, boolean var2, Consumer<String> var3) {
+      CompletableFuture<Void> request(Supplier<Object> var1, boolean var2, Consumer<String> var3) {
          this.requested = var1;
          this.requestedCommit = var3;
          if (this.requestedFuture == null) {
@@ -290,7 +299,7 @@ public final class BatchedYamlIO {
       }
 
       void begin() {
-         YamlConfiguration var1 = this.requested;
+         Supplier<Object> var1 = this.requested;
          CompletableFuture var2 = this.requestedFuture;
          Consumer var3 = this.requestedCommit;
          this.requested = null;
@@ -298,7 +307,7 @@ public final class BatchedYamlIO {
          this.requestedCommit = null;
 
          try {
-            this.capture = new BatchedYamlIO.Capture(BatchedYamlIO.detach(var1, 0), var2, var3);
+            this.capture = new BatchedYamlIO.Capture(var1.get(), var2, var3);
          } catch (RuntimeException var5) {
             var2.completeExceptionally(var5);
             this.report(var5);
