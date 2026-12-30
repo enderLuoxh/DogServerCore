@@ -1,8 +1,8 @@
 # DogServerCore
 
-大黑狗服务器的 Paper 综合核心插件，面向 Java 与 Geyser 基岩版互通生存服。将玩家功能、经济系统、跨端适配及服务器维护整合到一个可按模块配置的 JAR 中。
+大黑狗服务器的 Paper 综合核心插件，用于 Java 与基岩版互通生存服。
 
-**当前版本：2.0.3 · Java 25 · Paper 26.3 build 273 · Gradle 9.2.1**
+**当前版本：2.0.3-Java25-Paper26.3-build273-Gradle9.2.1**
 
 ## 主要功能
 
@@ -16,15 +16,16 @@
 
 ## 技术架构
 
-- **模块化构建**：14 个 Gradle 子项目，业务规则、平台适配、运行时与资源分层；最终输出单个插件 JAR。
-- **统一调度**：CoreKernel 使用一个 Paper 主线程心跳，按任务归属管理生命周期，支持四个错峰时隙。
-- **跨端 UI**：Java 库存菜单与基岩 Cumulus 原生表单共享业务逻辑。
-- **存储与 I/O**：SQLite 区块索引采用 WAL，YAML 批量写入；可后台处理的磁盘操作与主线程游戏逻辑分离。
-- **集成验证**：锁定编译依赖，支持离线回归检查和可复现打包。
+- **模块化**：14 个 Gradle 子项目，业务规则、平台适配、运行时与资源分层。
+- **调度**：CoreKernel 主线程计时器，按任务归属管理生命周期，支持四个错峰时隙。
+- **跨端 UI**：Java 库存菜单与基岩 Cumulus 原生表单共享内容显示。
+- **存储与 I/O**：SQLite 区块索引采用 WAL，YAML 批量写入。
 
 ## 使用
 
-将构建产物放入 Paper 的 plugins 目录，首次启动生成配置。按实际服务器环境启用所需模块及对应依赖；不建议直接复制他人生产配置。
+注意：本插件是针对大黑狗服务器的客制化插件，不建议直接用于其他服务器，使用者需自行适配并承担风险。
+
+将 jar 放入 Paper 的 plugins 目录，首次启动生成配置。按实际服务器环境启用所需模块及对应依赖；不建议直接复制他人生产配置。
 
 常用入口：/dogcore check、/dogcore reload、/dogachievements、/dogbounty、/daily、/stock、/worldtravel、/serverbackup。完整命令及权限见 [plugin.yml](modules/plugin-resources/src/main/resources/plugin.yml)，功能开关见 [config.yml](modules/plugin-resources/src/main/resources/config.yml)。
 
@@ -40,13 +41,6 @@
 .\gradlew.bat --offline check assemble
 ```
 
-输出：build-gradle/libs/DogServerCore-2.0.3.jar。
-
-完成上述构建后，可选的成就重载集成回归使用当前 Core JAR 和自行准备的 LiteSignIn JAR：
-
-    pwsh -File tools/development/Test-AchievementReload.ps1 -LiteSignInJar "path/to/LiteSignIn.jar"
-（使用隔离临时测试数据，不启动服务器。）
-
 | 目录 | 内容 |
 | --- | --- |
 | [modules/](modules/) | 模块源码、资源及回归测试 |
@@ -55,3 +49,7 @@
 | [tools/](tools/) | Linux 离线区块工具及测试 |
 
 第三方许可与署名见 [THIRD-PARTY](modules/plugin-runtime/THIRD-PARTY/)。
+
+## 开源协议
+
+开发者：enderLuoxh。自有原创代码采用 [GPL-3.0-or-later](LICENSE)，第三方组件保留其原有授权，详见 [NOTICE.md](NOTICE.md)。
